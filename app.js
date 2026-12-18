@@ -540,5 +540,79 @@ document.getElementById("btn-reset-match").addEventListener("click", () => {
   renderAll();
   showToast("🗑 Partido reiniciado");
 });
+/* === CONEXIÓN SUPABASE === */
+let cloudRosters = {};
 
+document.getElementById("btn-sb-load").addEventListener("click", async () => {
+  try {
+    showToast("⏳ Conectando con Supabase...");
+    cloudRosters = await sbFetchPlanteles();
+    const clubes = Object.keys(cloudRosters);
+
+    if (!clubes.length) {
+      showToast("La tabla planteles está vacía todavía");
+      return;
+    }
+
+    const selHome = document.getElementById("sb-select-home");
+    const selAway = document.getElementById("sb-select-away");
+    const opts = clubes.map((c) => `<option value="${c}">${c} (${cloudRosters[c].length})</option>`).join("");
+    selHome.innerHTML = opts;
+    selAway.innerHTML = opts;
+    if (clubes.length > 1) selAway.selectedIndex = 1;
+
+    document.getElementById("sb-club-selectors").classList.remove("hidden");
+    showToast(`✓ ${clubes.length} clubes cargados desde la nube`);
+  } catch (err) {
+    console.error(err);
+    showToast("❌ Error al conectar con Supabase");
+  }
+});
+
+document.getElementById("btn-sb-apply").addEventListener("click", () => {
+  const homeClub = document.getElementById("sb-select-home").value;
+  const awayClub = document.getElementById("sb-select-away").value;
+  if (!homeClub || !awayClub) return;
+
+  state.teams.home = { name: homeClub, players: [...cloudRosters[homeClub]] };
+  state.teams.away = { name: awayClub, players: [...cloudRosters[awayClub]] };
+  saveState();
+  renderAll();
+  showToast(`✓ Cargados ${homeClub} vs ${awayClub}`);
+});
+
+document.getElementById("btn-add-player").addEventListener("click", async () => {
+  const side = document.getElementById("add-p-team").value;
+  const num = document.getElementById("add-p-num").value.trim();
+  const name = document.getElementById("add-p-name").value.trim();
+  if (!name) return showToast("Escribí el apellido del jugador");
+
+  const clubName = state.teams[side].name;
+  state.teams[side].players.push({ num, name });
+  saveState();
+  renderAll();
+
+  document.getElementById("add-p-num").value = "";
+  document.getElementById("add-p-name").value = "";
+
+  try {
+    await sbAgregarJugador(clubName, num, name);
+    showToast(`✓ #${num} ${name} guardado en ${clubName} (Nube)`);
+  } catch (err) {
+    console.error(err);
+    showToast("✓ Sumado local (sin conexión a la nube)");
+  }
+});
+
+document.getElementById("btn-sb-sync").addEventListener("click", async () => {
+  if (!state.events.length) return showToast("Cargá al menos 1 jugada antes de guardar");
+  try {
+    showToast("☁️ Guardando partido en Supabase...");
+    const matchId = await sbGuardarPartido(state.teams.home.name, state.teams.away.name, state.events);
+    showToast(`✓ Partido #${matchId} guardado (${state.events.length} jugadas)`);
+  } catch (err) {
+    console.error(err);
+    showToast("❌ Error al guardar partido en Supabase");
+  }
+});
 renderAll();
