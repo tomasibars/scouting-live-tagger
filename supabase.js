@@ -1,15 +1,16 @@
 const SUPABASE_URL = "https://lanukryzdeoxhvcwrjso.supabase.co";
 const SUPABASE_KEY = "sb_publishable_t3oOajI6-rq3fZZRts-izg_B1C3cVsj";
+const TEMPORADA_ACTUAL = 2026;
 
 const SB_HEADERS = {
   apikey: SUPABASE_KEY,
   "Content-Type": "application/json",
 };
 
-// 1. Trae todos los planteles agrupados por club
+// 1. Trae todos los planteles de la temporada actual agrupados por club
 async function sbFetchPlanteles() {
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/planteles?select=equipo,numero,nombre&order=equipo.asc,nombre.asc`,
+    `${SUPABASE_URL}/rest/v1/planteles?temporada=eq.${TEMPORADA_ACTUAL}&select=equipo,numero,nombre&order=equipo.asc,nombre.asc`,
     { headers: SB_HEADERS }
   );
   if (!res.ok) throw new Error(`Error al leer planteles (${res.status})`);
@@ -23,14 +24,14 @@ async function sbFetchPlanteles() {
   return byClub;
 }
 
-// 2. Agrega un jugador nuevo (refuerzo o juvenil) y lo guarda en la nube
+// 2. Agrega un jugador nuevo (refuerzo o juvenil) en la temporada actual
 async function sbAgregarJugador(equipo, numero, nombre) {
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/planteles?on_conflict=equipo,nombre`,
+    `${SUPABASE_URL}/rest/v1/planteles?on_conflict=temporada,equipo,nombre`,
     {
       method: "POST",
       headers: { ...SB_HEADERS, Prefer: "resolution=merge-duplicates" },
-      body: JSON.stringify([{ equipo, numero, nombre }]),
+      body: JSON.stringify([{ temporada: TEMPORADA_ACTUAL, equipo, numero, nombre }]),
     }
   );
   if (!res.ok) throw new Error(`Error al guardar jugador (${res.status})`);
@@ -38,18 +39,18 @@ async function sbAgregarJugador(equipo, numero, nombre) {
 
 // 3. Guarda el partido completo y todas sus jugadas en Supabase
 async function sbGuardarPartido(local, visitante, events) {
-  // Crea el registro del partido
   const resMatch = await fetch(`${SUPABASE_URL}/rest/v1/partidos`, {
     method: "POST",
     headers: { ...SB_HEADERS, Prefer: "return=representation" },
-    body: JSON.stringify([{ local, visitante, estado: "finalizado" }]),
+    body: JSON.stringify([
+      { temporada: TEMPORADA_ACTUAL, local, visitante, estado: "finalizado" },
+    ]),
   });
   if (!resMatch.ok) throw new Error(`Error al crear partido (${resMatch.status})`);
   const [match] = await resMatch.json();
 
   if (!events.length) return match.id;
 
-  // Inserta todas las jugadas vinculadas a ese partido_id
   const payload = events.map((e) => ({
     partido_id: match.id,
     cuarto: e.quarter,
