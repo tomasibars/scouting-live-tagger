@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Scouting Live Tagger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- HEADER + SCOREBOARD -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <h1>Scouting Live Tagger</h1>
+          <span class="offline-badge">Offline-First · Guardado automático</span>
+        </div>
+      </div>
+
+      <div class="scoreboard">
+        <div class="score-team">
+          <span id="score-home-name" class="score-name">MI EQUIPO</span>
+          <span id="score-home-pts" class="score-pts home-color">0</span>
+        </div>
+        <span class="score-sep">-</span>
+        <div class="score-team">
+          <span id="score-away-pts" class="score-pts away-color">0</span>
+          <span id="score-away-name" class="score-name">RIVAL</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs">
+        <button class="nav-btn active" data-tab="tagger">1. Etiquetar</button>
+        <button class="nav-btn" data-tab="report">2. Entretiempo</button>
+        <button class="nav-btn" data-tab="setup">3. Planteles / Exportar</button>
+      </nav>
+    </header>
+
+    <!-- TAB 1: ETIQUETADOR EN VIVO -->
+    <main id="tab-tagger" class="tab-panel active">
+      <!-- CONTEXTO FIJO -->
+      <section class="context-bar">
+        <div class="ctx-group">
+          <span class="ctx-label">Cuarto</span>
+          <div class="pill-group" id="quarter-group">
+            <button class="pill-btn active" data-q="1C">1C</button>
+            <button class="pill-btn" data-q="2C">2C</button>
+            <button class="pill-btn" data-q="3C">3C</button>
+            <button class="pill-btn" data-q="4C">4C</button>
+            <button class="pill-btn" data-q="TE">TE</button>
+          </div>
+        </div>
+
+        <div class="ctx-group">
+          <span class="ctx-label">Defensa Rival</span>
+          <div class="pill-group" id="defense-group">
+            <button class="pill-btn active" data-def="Hombre">Hombre</button>
+            <button class="pill-btn" data-def="Zona">Zona</button>
+          </div>
+        </div>
+
+        <div class="ctx-actions">
+          <button id="btn-undo" class="btn-secondary" title="Deshacer última jugada">↩ Deshacer</button>
+        </div>
+      </section>
+
+      <!-- BARRA DE ESTADO DE LOS 3 TOQUES -->
+      <section class="step-tracker">
+        <div class="step-chip" id="step-1-chip">
+          <span class="step-num">1</span>
+          <span id="step-1-text">Elegí jugador</span>
+        </div>
+        <span class="step-arrow">→</span>
+        <div class="step-chip" id="step-2-chip">
+          <span class="step-num">2</span>
+          <span id="step-2-text">Tipo de jugada</span>
+        </div>
+        <span class="step-arrow">→</span>
+        <div class="step-chip" id="step-3-chip">
+          <span class="step-num">3</span>
+          <span id="step-3-text">Resultado</span>
+        </div>
+        <button id="btn-clear-sel" class="btn-ghost" title="Limpiar selección actual">✕</button>
+      </section>
+
+      <!-- GRILLA PRINCIPAL -->
+      <div class="tagger-grid">
+        <!-- COLUMNA 1: EQUIPO Y JUGADORES -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>1. Jugador</h2>
+            <div class="team-switch">
+              <button id="switch-home" class="team-btn active home-btn" data-team="home">MI EQUIPO</button>
+              <button id="switch-away" class="team-btn away-btn" data-team="away">RIVAL</button>
+            </div>
+          </div>
+          <div id="players-grid" class="players-grid"></div>
+        </section>
+
+        <!-- COLUMNA 2: PLAY-TYPES Y RESULTADOS -->
+        <section class="panel panel-right">
+          <div class="sub-block">
+            <div class="panel-header">
+              <h2>2. Tipo de Jugada</h2>
+            </div>
+            <div id="playtypes-grid" class="playtypes-grid"></div>
+          </div>
+
+          <div class="sub-block">
+            <div class="panel-header">
+              <h2>3. Resultado</h2>
+            </div>
+            <div id="outcomes-grid" class="outcomes-grid"></div>
+
+            <!-- SELECTOR RÁPIDO DE LIBRES (SOLO VISIBLE AL TOCAR FALTA/TL) -->
+            <div id="ft-picker" class="ft-picker hidden">
+              <span class="ft-label">Puntos convertidos de libres:</span>
+              <div class="ft-btns">
+                <button class="ft-btn" data-ft="0">0 pts</button>
+                <button class="ft-btn" data-ft="1">1 pt</button>
+                <button class="ft-btn" data-ft="2">2 pts</button>
+                <button class="ft-btn" data-ft="3">3 pts</button>
+                <button id="ft-cancel" class="ft-btn ft-cancel">Cancelar</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- CINTA DE ÚLTIMAS JUGADAS -->
+      <section class="panel feed-panel">
+        <div class="panel-header">
+          <h2>Últimas posesiones registradas (<span id="total-events-count">0</span>)</h2>
+        </div>
+        <div id="recent-feed" class="recent-feed">
+          <span class="empty-msg">Todavía no hay jugadas cargadas. Tocá Jugador → Jugada → Resultado.</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- TAB 2: REPORTE ENTRETIEMPO / EN VIVO -->
+    <main id="tab-report" class="tab-panel">
+      <section class="report-controls">
+        <div class="ctx-group">
+          <span class="ctx-label">Equipo</span>
+          <div class="pill-group" id="report-team-filter">
+            <button class="pill-btn active" data-rteam="home" id="rep-btn-home">MI EQUIPO</button>
+            <button class="pill-btn" data-rteam="away" id="rep-btn-away">RIVAL</button>
+          </div>
+        </div>
+
+        <div class="ctx-group">
+          <span class="ctx-label">Defensa</span>
+          <div class="pill-group" id="report-def-filter">
+            <button class="pill-btn active" data-rdef="Todas">Todas</button>
+            <button class="pill-btn" data-rdef="Hombre">Hombre</button>
+            <button class="pill-btn" data-rdef="Zona">Zona</button>
+          </div>
+        </div>
+
+        <button id="btn-copy-wa" class="btn-primary">📋 Copiar Resumen WhatsApp</button>
+      </section>
+
+      <!-- KPIs -->
+      <section class="kpi-grid" id="report-kpis"></section>
+
+      <!-- ALERTAS TÁCTICAS -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Alertas Tácticas (Entretiempo)</h2>
+        </div>
+        <div id="report-alerts" class="alerts-list"></div>
+      </section>
+
+      <!-- BARRAS DE PLAY-TYPES + JUGADORES -->
+      <div class="report-two-col">
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Eficiencia por Tipo de Jugada (PPP)</h2>
+            <span class="hint">Verde ≥ 1.05 · Ámbar ≥ 0.80 · Rojo &lt; 0.80</span>
+          </div>
+          <div id="report-playtypes" class="bars-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Impacto por Jugador</h2>
+            <span class="hint">Ordenado por puntos</span>
+          </div>
+          <div id="report-players" class="bars-list"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- TAB 3: PLANTELES Y EXPORTAR -->
+    <main id="tab-setup" class="tab-panel">
+      <div class="setup-grid">
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Configurar Planteles</h2>
+          </div>
+          <p class="hint-block">Formato: una línea por jugador como <code>número, apellido</code> (ej: <code>7, Giordano</code>).</p>
+
+          <div class="roster-editors">
+            <div class="editor-box">
+              <label for="input-home-name">Nombre Mi Equipo</label>
+              <input id="input-home-name" type="text" />
+              <label for="input-home-roster">Plantel Mi Equipo</label>
+              <textarea id="input-home-roster" rows="10"></textarea>
+            </div>
+
+            <div class="editor-box">
+              <label for="input-away-name">Nombre Rival</label>
+              <input id="input-away-name" type="text" />
+              <label for="input-away-roster">Plantel Rival</label>
+              <textarea id="input-away-roster" rows="10"></textarea>
+            </div>
+          </div>
+
+          <div class="setup-actions">
+            <button id="btn-save-rosters" class="btn-primary">Guardar Planteles</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Datos del Partido</h2>
+          </div>
+          <div class="data-actions">
+            <button id="btn-export-json" class="btn-primary">⬇ Exportar Partido (.json)</button>
+            <button id="btn-export-csv" class="btn-secondary">⬇ Exportar Tabla (.csv)</button>
+            <hr class="divider" />
+            <button id="btn-demo-data" class="btn-secondary">⚡ Cargar 1er Tiempo de Prueba (Demo)</button>
+            <button id="btn-reset-match" class="btn-danger">🗑 Reiniciar Partido (Borrar jugadas)</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>

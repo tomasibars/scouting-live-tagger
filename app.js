@@ -1,0 +1,544 @@
+const STORAGE_KEY = "scouting_live_tagger_v1";
+
+const PLAY_TYPES = [
+  "PnR Manejador",
+  "PnR Continuador",
+  "Transición",
+  "Aislado (1vs1)",
+  "Poste Bajo",
+  "Catch & Shoot",
+  "Corte / Puerta Atrás",
+  "Rebote Ofensivo",
+];
+
+const OUTCOMES = [
+  { id: "2P", label: "2P ✓", pts: 2, fga: 1, fgm: 1, t3m: 0, tov: 0, cls: "out-make" },
+  { id: "3P", label: "3P ✓", pts: 3, fga: 1, fgm: 1, t3m: 1, tov: 0, cls: "out-make" },
+  { id: "ERR2", label: "Erró 2P", pts: 0, fga: 1, fgm: 0, t3m: 0, tov: 0, cls: "out-miss" },
+  { id: "ERR3", label: "Erró 3P", pts: 0, fga: 1, fgm: 0, t3m: 0, tov: 0, cls: "out-miss" },
+  { id: "TOV", label: "Pérdida", pts: 0, fga: 0, fgm: 0, t3m: 0, tov: 1, cls: "out-tov" },
+  { id: "FT", label: "Falta / TL", pts: null, fga: 0, fgm: 0, t3m: 0, tov: 0, cls: "out-ft" },
+];
+
+const DEFAULT_STATE = {
+  teams: {
+    home: {
+      name: "EL TALA",
+      players: [
+        { num: "4", name: "Pérez" },
+        { num: "5", name: "Gómez" },
+        { num: "7", name: "Sánchez" },
+        { num: "8", name: "Fernández" },
+        { num: "9", name: "López" },
+        { num: "10", name: "Martínez" },
+        { num: "11", name: "Romero" },
+        { num: "12", name: "Díaz" },
+        { num: "14", name: "Álvarez" },
+        { num: "15", name: "Torres" },
+      ],
+    },
+    away: {
+      name: "TEMPERLEY",
+      players: [
+        { num: "4", name: "Giordano" },
+        { num: "6", name: "Capra" },
+        { num: "7", name: "Ottolini" },
+        { num: "9", name: "Roig" },
+        { num: "10", name: "Amprimo" },
+        { num: "11", name: "Correa" },
+        { num: "12", name: "Beltramino" },
+        { num: "14", name: "Suárez" },
+        { num: "15", name: "Mendoza" },
+      ],
+    },
+  },
+  events: [],
+};
+
+let state = loadState();
+let ui = {
+  quarter: "1C",
+  defense: "Hombre",
+  activeTeam: "home",
+  selectedPlayer: null,
+  selectedPlayType: null,
+  reportTeam: "home",
+  reportDefense: "Todas",
+};
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {
+    console.error("Error leyendo localStorage:", e);
+  }
+  return structuredClone(DEFAULT_STATE);
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.add("hidden"), 2200);
+}
+
+/* === RENDER GENERAL === */
+function renderAll() {
+  renderHeader();
+  renderPlayers();
+  renderPlayTypes();
+  renderOutcomes();
+  renderSteps();
+  renderFeed();
+  renderReport();
+  renderSetupInputs();
+}
+
+function renderHeader() {
+  const homePts = state.events.filter(e => e.team === "home").reduce((s, e) => s + e.pts, 0);
+  const awayPts = state.events.filter(e => e.team === "away").reduce((s, e) => s + e.pts, 0);
+
+  document.getElementById("score-home-name").textContent = state.teams.home.name;
+  document.getElementById("score-away-name").textContent = state.teams.away.name;
+  document.getElementById("score-home-pts").textContent = homePts;
+  document.getElementById("score-away-pts").textContent = awayPts;
+
+  document.getElementById("switch-home").textContent = state.teams.home.name;
+  document.getElementById("switch-away").textContent = state.teams.away.name;
+  document.getElementById("rep-btn-home").textContent = state.teams.home.name;
+  document.getElementById("rep-btn-away").textContent = state.teams.away.name;
+}
+
+function renderPlayers() {
+  const container = document.getElementById("players-grid");
+  container.innerHTML = "";
+  const list = [...state.teams[ui.activeTeam].players, { num: "EQ", name: "Equipo" }];
+
+  list.forEach(p => {
+    const btn = document.createElement("button");
+    const isSel = ui.selectedPlayer && ui.selectedPlayer.num === p.num && ui.selectedPlayer.name === p.name;
+    btn.className = `player-btn ${ui.activeTeam === "away" ? "away-mode" : ""} ${isSel ? "selected" : ""}`;
+    btn.innerHTML = `<span class="p-num">#${p.num}</span><span class="p-name">${p.name}</span>`;
+    btn.addEventListener("click", () => {
+      ui.selectedPlayer = p;
+      renderPlayers();
+      renderSteps();
+    });
+    container.appendChild(btn);
+  });
+}
+
+function renderPlayTypes() {
+  const container = document.getElementById("playtypes-grid");
+  container.innerHTML = "";
+  PLAY_TYPES.forEach(pt => {
+    const btn = document.createElement("button");
+    btn.className = `pt-btn ${ui.selectedPlayType === pt ? "selected" : ""}`;
+    btn.textContent = pt;
+    btn.addEventListener("click", () => {
+      ui.selectedPlayType = pt;
+      renderPlayTypes();
+      renderSteps();
+    });
+    container.appendChild(btn);
+  });
+}
+
+function renderOutcomes() {
+  const container = document.getElementById("outcomes-grid");
+  container.innerHTML = "";
+  OUTCOMES.forEach(out => {
+    const btn = document.createElement("button");
+    btn.className = `out-btn ${out.cls}`;
+    btn.textContent = out.label;
+    btn.addEventListener("click", () => handleOutcomeClick(out));
+    container.appendChild(btn);
+  });
+}
+
+function renderSteps() {
+  const s1 = document.getElementById("step-1-chip");
+  const s2 = document.getElementById("step-2-chip");
+  document.getElementById("step-1-text").textContent = ui.selectedPlayer
+    ? `#${ui.selectedPlayer.num} ${ui.selectedPlayer.name}`
+    : "Elegí jugador";
+  document.getElementById("step-2-text").textContent = ui.selectedPlayType || "Tipo de jugada";
+
+  s1.classList.toggle("done", Boolean(ui.selectedPlayer));
+  s2.classList.toggle("done", Boolean(ui.selectedPlayType));
+}
+
+function handleOutcomeClick(out) {
+  if (!ui.selectedPlayer || !ui.selectedPlayType) {
+    showToast("Primero tocá Jugador y Tipo de Jugada");
+    return;
+  }
+  if (out.id === "FT") {
+    document.getElementById("ft-picker").classList.remove("hidden");
+    return;
+  }
+  registerEvent(out.id, out.label, out.pts, out.fga, out.fgm, out.t3m, out.tov);
+}
+
+function registerEvent(outId, outLabel, pts, fga, fgm, t3m, tov) {
+  const ev = {
+    id: Date.now() + Math.random().toString(16).slice(2, 6),
+    ts: new Date().toISOString(),
+    quarter: ui.quarter,
+    defense: ui.defense,
+    team: ui.activeTeam,
+    teamName: state.teams[ui.activeTeam].name,
+    playerNum: ui.selectedPlayer.num,
+    playerName: ui.selectedPlayer.name,
+    playType: ui.selectedPlayType,
+    outcome: outId,
+    outcomeLabel: outLabel,
+    pts,
+    fga,
+    fgm,
+    t3m,
+    tov,
+  };
+  state.events.push(ev);
+  saveState();
+
+  ui.selectedPlayer = null;
+  ui.selectedPlayType = null;
+  document.getElementById("ft-picker").classList.add("hidden");
+
+  renderAll();
+  showToast(`✓ ${ev.playerName} · ${ev.playType} · ${ev.outcomeLabel}`);
+}
+
+function renderFeed() {
+  document.getElementById("total-events-count").textContent = state.events.length;
+  const feed = document.getElementById("recent-feed");
+  if (state.events.length === 0) {
+    feed.innerHTML = `<span class="empty-msg">Todavía no hay jugadas cargadas. Tocá Jugador → Jugada → Resultado.</span>`;
+    return;
+  }
+  const latest = state.events.slice(-8).reverse();
+  feed.innerHTML = latest
+    .map(
+      e => `<div class="feed-chip ${e.team}">
+        <strong>${e.quarter}</strong> · ${e.defense} · #${e.playerNum} ${e.playerName} → ${e.playType} (<strong>${e.outcomeLabel}</strong>)
+      </div>`
+    )
+    .join("");
+}
+
+/* === REPORTE ENTRETIEMPO === */
+function renderReport() {
+  const filtered = state.events.filter(
+    e => e.team === ui.reportTeam && (ui.reportDefense === "Todas" || e.defense === ui.reportDefense)
+  );
+
+  const poss = filtered.length;
+  const pts = filtered.reduce((s, e) => s + e.pts, 0);
+  const fga = filtered.reduce((s, e) => s + e.fga, 0);
+  const fgm = filtered.reduce((s, e) => s + e.fgm, 0);
+  const t3m = filtered.reduce((s, e) => s + e.t3m, 0);
+  const tov = filtered.reduce((s, e) => s + e.tov, 0);
+
+  const ppp = poss ? (pts / poss).toFixed(2) : "0.00";
+  const efg = fga ? (((fgm + 0.5 * t3m) / fga) * 100).toFixed(1) : "0.0";
+  const tovPct = poss ? ((tov / poss) * 100).toFixed(1) : "0.0";
+
+  document.getElementById("report-kpis").innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">Posesiones</div><div class="kpi-val">${poss}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Puntos / PPP</div><div class="kpi-val">${pts} <span style="font-size:0.9rem;color:#94a3b8;">(${ppp})</span></div></div>
+    <div class="kpi-card"><div class="kpi-label">eFG%</div><div class="kpi-val">${efg}%</div></div>
+    <div class="kpi-card"><div class="kpi-label">% Pérdidas</div><div class="kpi-val">${tovPct}%</div></div>
+  `;
+
+  // Agrupación por Play-Type
+  const byPlay = {};
+  filtered.forEach(e => {
+    if (!byPlay[e.playType]) byPlay[e.playType] = { poss: 0, pts: 0, tov: 0 };
+    byPlay[e.playType].poss += 1;
+    byPlay[e.playType].pts += e.pts;
+    byPlay[e.playType].tov += e.tov;
+  });
+
+  const playRows = Object.entries(byPlay)
+    .map(([name, d]) => ({ name, ...d, ppp: d.pts / d.poss }))
+    .sort((a, b) => b.poss - a.poss);
+
+  // Alertas automáticas
+  const alerts = [];
+  playRows.forEach(r => {
+    if (r.poss >= 3 && r.ppp >= 1.1) {
+      alerts.push({ cls: "good", txt: `🔥 <strong>${r.name}</strong> está produciendo <strong>${r.ppp.toFixed(2)} PPP</strong> (${r.pts} pts en ${r.poss} pos).` });
+    } else if (r.poss >= 3 && r.ppp <= 0.65) {
+      alerts.push({ cls: "bad", txt: `⚠️ <strong>${r.name}</strong> está atascado: apenas <strong>${r.ppp.toFixed(2)} PPP</strong> (${r.pts} pts en ${r.poss} pos).` });
+    }
+  });
+  if (poss >= 5 && Number(tovPct) >= 20) {
+    alerts.push({ cls: "bad", txt: `⚠️ Pérdidas altas: <strong>${tovPct}%</strong> de las posesiones terminaron en pérdida (${tov}/${poss}).` });
+  }
+
+  document.getElementById("report-alerts").innerHTML = alerts.length
+    ? alerts.map(a => `<div class="alert-card ${a.cls}">${a.txt}</div>`).join("")
+    : `<span class="empty-msg">Cargá al menos 3 posesiones de un mismo tipo de jugada para activar alertas automáticas.</span>`;
+
+  // Barras Play-Types
+  const ptEl = document.getElementById("report-playtypes");
+  ptEl.innerHTML = playRows.length
+    ? playRows
+        .map(r => {
+          const w = Math.min((r.ppp / 1.6) * 100, 100);
+          const color = r.ppp >= 1.05 ? "#10b981" : r.ppp >= 0.8 ? "#eab308" : "#f43f5e";
+          return `<div class="bar-row">
+            <div class="bar-name">${r.name}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${color};"></div></div>
+            <div class="bar-meta"><strong>${r.ppp.toFixed(2)}</strong> (${r.pts}/${r.poss})</div>
+          </div>`;
+        })
+        .join("")
+    : `<span class="empty-msg">Sin datos en este filtro.</span>`;
+
+  // Barras Jugadores
+  const byPlayer = {};
+  filtered.forEach(e => {
+    const key = `#${e.playerNum} ${e.playerName}`;
+    if (!byPlayer[key]) byPlayer[key] = { poss: 0, pts: 0 };
+    byPlayer[key].poss += 1;
+    byPlayer[key].pts += e.pts;
+  });
+
+  const playerRows = Object.entries(byPlayer)
+    .map(([name, d]) => ({ name, ...d, ppp: d.pts / d.poss }))
+    .sort((a, b) => b.pts - a.pts || b.poss - a.poss);
+
+  const maxPts = Math.max(...playerRows.map(r => r.pts), 1);
+  const plEl = document.getElementById("report-players");
+  plEl.innerHTML = playerRows.length
+    ? playerRows
+        .map(r => {
+          const w = (r.pts / maxPts) * 100;
+          const color = ui.reportTeam === "home" ? "#3b82f6" : "#e85d75";
+          return `<div class="bar-row">
+            <div class="bar-name">${r.name}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${color};"></div></div>
+            <div class="bar-meta"><strong>${r.pts} pts</strong> (${r.ppp.toFixed(2)} PPP)</div>
+          </div>`;
+        })
+        .join("")
+    : `<span class="empty-msg">Sin datos en este filtro.</span>`;
+}
+
+/* === PLANTELES Y EXPORTACIÓN === */
+function renderSetupInputs() {
+  document.getElementById("input-home-name").value = state.teams.home.name;
+  document.getElementById("input-away-name").value = state.teams.away.name;
+  document.getElementById("input-home-roster").value = state.teams.home.players.map(p => `${p.num}, ${p.name}`).join("\n");
+  document.getElementById("input-away-roster").value = state.teams.away.players.map(p => `${p.num}, ${p.name}`).join("\n");
+}
+
+function parseRosterText(txt) {
+  return txt
+    .split("\n")
+    .map(l => l.trim())
+    .filter(Boolean)
+    .map(l => {
+      const [num, ...rest] = l.split(",");
+      return { num: (num || "").trim(), name: rest.join(",").trim() || "Jugador" };
+    });
+}
+
+function downloadFile(content, filename, type) {
+  const blob = new Blob([content], { type });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+}
+
+/* === EVENT LISTENERS === */
+document.querySelectorAll(".nav-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+    if (btn.dataset.tab === "report") renderReport();
+  });
+});
+
+document.querySelectorAll("#quarter-group .pill-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#quarter-group .pill-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ui.quarter = btn.dataset.q;
+  });
+});
+
+document.querySelectorAll("#defense-group .pill-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#defense-group .pill-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ui.defense = btn.dataset.def;
+  });
+});
+
+document.querySelectorAll(".team-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".team-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ui.activeTeam = btn.dataset.team;
+    ui.selectedPlayer = null;
+    renderPlayers();
+    renderSteps();
+  });
+});
+
+document.querySelectorAll("#ft-picker .ft-btn[data-ft]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const pts = Number(btn.dataset.ft);
+    registerEvent(`FT_${pts}`, `TL (${pts} pts)`, pts, 0, 0, 0, 0);
+  });
+});
+
+document.getElementById("ft-cancel").addEventListener("click", () => {
+  document.getElementById("ft-picker").classList.add("hidden");
+});
+
+document.getElementById("btn-clear-sel").addEventListener("click", () => {
+  ui.selectedPlayer = null;
+  ui.selectedPlayType = null;
+  document.getElementById("ft-picker").classList.add("hidden");
+  renderPlayers();
+  renderPlayTypes();
+  renderSteps();
+});
+
+document.getElementById("btn-undo").addEventListener("click", () => {
+  if (!state.events.length) return showToast("No hay jugadas para deshacer");
+  state.events.pop();
+  saveState();
+  renderAll();
+  showToast("↩ Última jugada eliminada");
+});
+
+document.querySelectorAll("#report-team-filter .pill-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#report-team-filter .pill-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ui.reportTeam = btn.dataset.rteam;
+    renderReport();
+  });
+});
+
+document.querySelectorAll("#report-def-filter .pill-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#report-def-filter .pill-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ui.reportDefense = btn.dataset.rdef;
+    renderReport();
+  });
+});
+
+document.getElementById("btn-copy-wa").addEventListener("click", () => {
+  const teamName = state.teams[ui.reportTeam].name;
+  const filtered = state.events.filter(
+    e => e.team === ui.reportTeam && (ui.reportDefense === "Todas" || e.defense === ui.reportDefense)
+  );
+  const pts = filtered.reduce((s, e) => s + e.pts, 0);
+  const poss = filtered.length;
+  const ppp = poss ? (pts / poss).toFixed(2) : "0.00";
+  const byPlay = {};
+  filtered.forEach(e => {
+    if (!byPlay[e.playType]) byPlay[e.playType] = { poss: 0, pts: 0 };
+    byPlay[e.playType].poss += 1;
+    byPlay[e.playType].pts += e.pts;
+  });
+  const lines = Object.entries(byPlay)
+    .sort((a, b) => b[1].poss - a[1].poss)
+    .map(([k, v]) => `• ${k}: ${(v.pts / v.poss).toFixed(2)} PPP (${v.pts} pts / ${v.poss} pos)`)
+    .join("\n");
+
+  const txt = `🏀 *REPORTE ENTRETIEMPO — ${teamName}*\nDefensa: ${ui.reportDefense} | ${pts} pts en ${poss} pos (${ppp} PPP)\n\n${lines}`;
+  navigator.clipboard.writeText(txt).then(() => showToast("📋 Resumen copiado para WhatsApp"));
+});
+
+document.getElementById("btn-save-rosters").addEventListener("click", () => {
+  state.teams.home.name = document.getElementById("input-home-name").value.trim() || "MI EQUIPO";
+  state.teams.away.name = document.getElementById("input-away-name").value.trim() || "RIVAL";
+  state.teams.home.players = parseRosterText(document.getElementById("input-home-roster").value);
+  state.teams.away.players = parseRosterText(document.getElementById("input-away-roster").value);
+  saveState();
+  renderAll();
+  showToast("✓ Planteles actualizados");
+});
+
+document.getElementById("btn-export-json").addEventListener("click", () => {
+  const fname = `live_${state.teams.home.name}_vs_${state.teams.away.name}.json`.replace(/\s+/g, "_");
+  downloadFile(JSON.stringify(state, null, 2), fname, "application/json");
+});
+
+document.getElementById("btn-export-csv").addEventListener("click", () => {
+  const headers = ["quarter", "defense", "teamName", "playerNum", "playerName", "playType", "outcome", "pts", "fga", "fgm", "t3m", "tov"];
+  const rows = state.events.map(e => headers.map(h => JSON.stringify(e[h] ?? "")).join(","));
+  const csv = [headers.join(","), ...rows].join("\n");
+  const fname = `live_${state.teams.home.name}_vs_${state.teams.away.name}.csv`.replace(/\s+/g, "_");
+  downloadFile(csv, fname, "text/csv;charset=utf-8;");
+});
+
+document.getElementById("btn-demo-data").addEventListener("click", () => {
+  const samples = [
+    ["home", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "1C"],
+    ["home", 2, "Catch & Shoot", "3P", 3, 1, 1, 1, 0, "Hombre", "1C"],
+    ["home", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "1C"],
+    ["home", 4, "Poste Bajo", "ERR2", 0, 1, 0, 0, 0, "Hombre", "1C"],
+    ["home", 1, "Transición", "2P", 2, 1, 1, 0, 0, "Hombre", "2C"],
+    ["home", 0, "PnR Manejador", "TOV", 0, 0, 0, 0, 1, "Zona", "2C"],
+    ["home", 2, "Catch & Shoot", "ERR3", 0, 1, 0, 0, 0, "Zona", "2C"],
+    ["home", 3, "Rebote Ofensivo", "2P", 2, 1, 1, 0, 0, "Zona", "2C"],
+    ["away", 0, "PnR Manejador", "3P", 3, 1, 1, 1, 0, "Hombre", "1C"],
+    ["away", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "1C"],
+    ["away", 0, "PnR Manejador", "FT_2", 2, 0, 0, 0, 0, "Hombre", "2C"],
+    ["away", 2, "Aislado (1vs1)", "ERR2", 0, 1, 0, 0, 0, "Hombre", "2C"],
+    ["away", 3, "Transición", "2P", 2, 1, 1, 0, 0, "Hombre", "2C"],
+    ["away", 1, "Aislado (1vs1)", "TOV", 0, 0, 0, 0, 1, "Zona", "2C"],
+  ];
+  samples.forEach(([team, pIdx, pt, out, pts, fga, fgm, t3m, tov, def, q]) => {
+    const p = state.teams[team].players[pIdx] || { num: "EQ", name: "Equipo" };
+    state.events.push({
+      id: Date.now() + Math.random().toString(16).slice(2, 6),
+      ts: new Date().toISOString(),
+      quarter: q,
+      defense: def,
+      team,
+      teamName: state.teams[team].name,
+      playerNum: p.num,
+      playerName: p.name,
+      playType: pt,
+      outcome: out,
+      outcomeLabel: out,
+      pts,
+      fga,
+      fgm,
+      t3m,
+      tov,
+    });
+  });
+  saveState();
+  renderAll();
+  showToast("⚡ 1er tiempo de prueba cargado");
+});
+
+document.getElementById("btn-reset-match").addEventListener("click", () => {
+  if (!confirm("¿Seguro que querés borrar todas las jugadas del partido actual?")) return;
+  state.events = [];
+  saveState();
+  renderAll();
+  showToast("🗑 Partido reiniciado");
+});
+
+renderAll();
