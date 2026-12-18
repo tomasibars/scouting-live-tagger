@@ -257,8 +257,30 @@
   <button id="btn-export-csv" class="btn-secondary">⬇ Exportar Tabla (.csv)</button>
   <hr class="divider" />
   <button id="btn-demo-data" class="btn-secondary">⚡ Cargar 1er Tiempo de Prueba (Demo)</button>
-  <button id="btn-reset-match" class="btn-danger">🗑 Reiniciar Partido (Borrar jugadas)</button>
+ <button id="btn-reset-match" class="btn-danger">🗑 Reiniciar Partido (Borrar jugadas)</button>
 </div>
+        </section>
+      </div>
+
+      <!-- CHECKLIST DE CONVOCADOS -->
+      <section class="panel checklist-panel">
+        <div class="panel-header">
+          <h2>Convocados del Partido (Destildá lesionados o ausentes)</h2>
+          <span class="hint">Solo los tildados aparecen en la pantalla de Etiquetar</span>
+        </div>
+        <div class="checklist-two-col">
+          <div>
+            <div id="chk-title-home" class="checklist-col-title">LOCAL</div>
+            <div id="chk-list-home" class="checklist-list"></div>
+          </div>
+          <div>
+            <div id="chk-title-away" class="checklist-col-title">VISITANTE</div>
+            <div id="chk-list-away" class="checklist-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
 
   <div id="toast" class="toast hidden"></div>
   <script src="supabase.js"></script>

@@ -98,6 +98,7 @@ function renderAll() {
   renderFeed();
   renderReport();
   renderSetupInputs();
+  renderChecklist();
 }
 
 function renderHeader() {
@@ -118,7 +119,8 @@ function renderHeader() {
 function renderPlayers() {
   const container = document.getElementById("players-grid");
   container.innerHTML = "";
-  const list = [...state.teams[ui.activeTeam].players, { num: "EQ", name: "Equipo" }];
+  const activePlayers = state.teams[ui.activeTeam].players.filter(p => p.active !== false);
+  const list = [...activePlayers, { num: "EQ", name: "Equipo" }];
 
   list.forEach(p => {
     const btn = document.createElement("button");
@@ -133,7 +135,6 @@ function renderPlayers() {
     container.appendChild(btn);
   });
 }
-
 function renderPlayTypes() {
   const container = document.getElementById("playtypes-grid");
   container.innerHTML = "";
@@ -340,7 +341,49 @@ function renderSetupInputs() {
   document.getElementById("input-home-roster").value = state.teams.home.players.map(p => `${p.num}, ${p.name}`).join("\n");
   document.getElementById("input-away-roster").value = state.teams.away.players.map(p => `${p.num}, ${p.name}`).join("\n");
 }
+function renderChecklist() {
+  ["home", "away"].forEach(side => {
+    const team = state.teams[side];
+    const activeCount = team.players.filter(p => p.active !== false).length;
+    document.getElementById(`chk-title-${side}`).textContent =
+      `${team.name} (${activeCount}/${team.players.length} activos)`;
 
+    const container = document.getElementById(`chk-list-${side}`);
+    container.innerHTML = "";
+
+    team.players.forEach(p => {
+      const isActive = p.active !== false;
+      const label = document.createElement("label");
+      label.className = `chk-item ${isActive ? "" : "inactive"}`;
+
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = isActive;
+      cb.addEventListener("change", () => {
+        p.active = cb.checked;
+        if (
+          !p.active &&
+          ui.selectedPlayer &&
+          ui.selectedPlayer.num === p.num &&
+          ui.selectedPlayer.name === p.name
+        ) {
+          ui.selectedPlayer = null;
+        }
+        saveState();
+        renderPlayers();
+        renderChecklist();
+        renderSteps();
+      });
+
+      const span = document.createElement("span");
+      span.textContent = `#${p.num} ${p.name}`;
+
+      label.appendChild(cb);
+      label.appendChild(span);
+      container.appendChild(label);
+    });
+  });
+}
 function parseRosterText(txt) {
   return txt
     .split("\n")
