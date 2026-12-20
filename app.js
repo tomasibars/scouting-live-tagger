@@ -271,7 +271,7 @@ function renderReport() {
           return `<div class="bar-row">
             <div class="bar-name">${r.name}</div>
             <div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${color};"></div></div>
-            <div class="bar-meta"><strong>${r.ppp.toFixed(2)}</strong> (${r.pts}/${r.poss})</div>
+            <div class="bar-meta"><strong>${r.ppp.toFixed(2)}</strong> (${r.pts} pts · ${r.poss} pos)</div>
           </div>`;
         })
         .join("")
