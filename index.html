@@ -203,27 +203,33 @@
           <div class="panel-header">
             <h2>Configurar Planteles</h2>
           </div>
-          <p class="hint-block">Formato: una línea por jugador como <code>número, apellido</code> (ej: <code>7, Giordano</code>).</p>
 
-          <div class="roster-editors">
-            <div class="editor-box">
-              <label for="input-home-name">Nombre Mi Equipo</label>
-              <input id="input-home-name" type="text" />
-              <label for="input-home-roster">Plantel Mi Equipo</label>
-              <textarea id="input-home-roster" rows="10"></textarea>
+          <details class="manual-roster-accordion">
+            <summary>⚙️ Edición manual avanzada (modo offline)</summary>
+            <div class="manual-roster-body">
+              <p class="hint-block">Formato: una línea por jugador como <code>número, apellido</code> (ej: <code>7, Giordano</code>).</p>
+
+              <div class="roster-editors">
+                <div class="editor-box">
+                  <label for="input-home-name">Nombre Mi Equipo</label>
+                  <input id="input-home-name" type="text" />
+                  <label for="input-home-roster">Plantel Mi Equipo</label>
+                  <textarea id="input-home-roster" rows="10"></textarea>
+                </div>
+
+                <div class="editor-box">
+                  <label for="input-away-name">Nombre Rival</label>
+                  <input id="input-away-name" type="text" />
+                  <label for="input-away-roster">Plantel Rival</label>
+                  <textarea id="input-away-roster" rows="10"></textarea>
+                </div>
+              </div>
+
+              <div class="setup-actions">
+                <button id="btn-save-rosters" class="btn-primary">Guardar Planteles</button>
+              </div>
             </div>
-
-            <div class="editor-box">
-              <label for="input-away-name">Nombre Rival</label>
-              <input id="input-away-name" type="text" />
-              <label for="input-away-roster">Plantel Rival</label>
-              <textarea id="input-away-roster" rows="10"></textarea>
-            </div>
-          </div>
-
-          <div class="setup-actions">
-            <button id="btn-save-rosters" class="btn-primary">Guardar Planteles</button>
-          </div>
+          </details>
         </section>
 
         <section class="panel">
@@ -231,34 +237,34 @@
             <h2>Datos del Partido</h2>
           </div>
           <div class="data-actions">
-  <button id="btn-sb-load" class="btn-primary">🔄 Traer Clubes de Supabase</button>
+            <button id="btn-sb-load" class="btn-primary">🔄 Traer Clubes de Supabase</button>
 
-  <div id="sb-club-selectors" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
-    <select id="sb-select-home" class="sb-input"></select>
-    <select id="sb-select-away" class="sb-input"></select>
-    <button id="btn-sb-apply" class="btn-secondary">✓ Cargar estos 2 clubes al partido</button>
-  </div>
+            <div id="sb-club-selectors" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+              <select id="sb-select-home" class="sb-input"></select>
+              <select id="sb-select-away" class="sb-input"></select>
+              <button id="btn-sb-apply" class="btn-secondary">✓ Cargar estos 2 clubes al partido</button>
+            </div>
 
-  <hr class="divider" />
-  <strong style="font-size:0.82rem;">+ Agregar refuerzo / juvenil a la nube</strong>
-  <div style="display:grid;grid-template-columns:1fr 70px 1fr;gap:6px;">
-    <select id="add-p-team" class="sb-input">
-      <option value="home">Local</option>
-      <option value="away">Visitante</option>
-    </select>
-    <input id="add-p-num" class="sb-input" type="text" placeholder="N°" />
-    <input id="add-p-name" class="sb-input" type="text" placeholder="Apellido" />
-  </div>
-  <button id="btn-add-player" class="btn-secondary">+ Sumar jugador (Local + Nube)</button>
+            <hr class="divider" />
+            <strong style="font-size:0.82rem;">+ Agregar refuerzo / juvenil a la nube</strong>
+            <div style="display:grid;grid-template-columns:1fr 70px 1fr;gap:6px;">
+              <select id="add-p-team" class="sb-input">
+                <option value="home">Local</option>
+                <option value="away">Visitante</option>
+              </select>
+              <input id="add-p-num" class="sb-input" type="text" placeholder="N°" />
+              <input id="add-p-name" class="sb-input" type="text" placeholder="Apellido" />
+            </div>
+            <button id="btn-add-player" class="btn-secondary">+ Sumar jugador (Local + Nube)</button>
 
-  <hr class="divider" />
-  <button id="btn-sb-sync" class="btn-primary">☁️ Guardar Partido en Supabase</button>
-  <button id="btn-export-json" class="btn-secondary">⬇ Exportar Partido (.json)</button>
-  <button id="btn-export-csv" class="btn-secondary">⬇ Exportar Tabla (.csv)</button>
-  <hr class="divider" />
-  <button id="btn-demo-data" class="btn-secondary">⚡ Cargar 1er Tiempo de Prueba (Demo)</button>
- <button id="btn-reset-match" class="btn-danger">🗑 Reiniciar Partido (Borrar jugadas)</button>
-</div>
+            <hr class="divider" />
+            <button id="btn-sb-sync" class="btn-primary">☁️ Guardar Partido en Supabase</button>
+            <button id="btn-export-json" class="btn-secondary">⬇ Exportar Partido (.json)</button>
+            <button id="btn-export-csv" class="btn-secondary">⬇ Exportar Tabla (.csv)</button>
+            <hr class="divider" />
+            <button id="btn-demo-data" class="btn-secondary">⚡ Cargar 1er Tiempo de Prueba (Demo)</button>
+            <button id="btn-reset-match" class="btn-danger">🗑 Reiniciar Partido (Borrar jugadas)</button>
+          </div>
         </section>
       </div>
 
