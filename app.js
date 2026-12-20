@@ -22,35 +22,8 @@ const OUTCOMES = [
 
 const DEFAULT_STATE = {
   teams: {
-    home: {
-      name: "EL TALA",
-      players: [
-        { num: "4", name: "Pérez" },
-        { num: "5", name: "Gómez" },
-        { num: "7", name: "Sánchez" },
-        { num: "8", name: "Fernández" },
-        { num: "9", name: "López" },
-        { num: "10", name: "Martínez" },
-        { num: "11", name: "Romero" },
-        { num: "12", name: "Díaz" },
-        { num: "14", name: "Álvarez" },
-        { num: "15", name: "Torres" },
-      ],
-    },
-    away: {
-      name: "TEMPERLEY",
-      players: [
-        { num: "4", name: "Giordano" },
-        { num: "6", name: "Capra" },
-        { num: "7", name: "Ottolini" },
-        { num: "9", name: "Roig" },
-        { num: "10", name: "Amprimo" },
-        { num: "11", name: "Correa" },
-        { num: "12", name: "Beltramino" },
-        { num: "14", name: "Suárez" },
-        { num: "15", name: "Mendoza" },
-      ],
-    },
+    home: { name: "EL TALA", players: [] },
+    away: { name: "TEMPERLEY", players: [] },
   },
   events: [],
 };
@@ -658,4 +631,39 @@ document.getElementById("btn-sb-sync").addEventListener("click", async () => {
     showToast("❌ Error al guardar partido en Supabase");
   }
 });
+async function autoLoadRostersIfNeeded() {
+  const isGeneric =
+    state.teams.home.players.length === 0 ||
+    state.teams.home.players.some(p => p.name === "Pérez" && p.num === "4");
+
+  if (!isGeneric) return;
+
+  try {
+    cloudRosters = await sbFetchPlanteles();
+    const clubes = Object.keys(cloudRosters);
+    if (!clubes.length) return;
+
+    const homeKey = clubes.find(c => c.toUpperCase().includes("TALA")) || clubes[0];
+    const awayKey = clubes.find(c => c.toUpperCase().includes("TEMPERLEY")) || clubes.find(c => c !== homeKey) || clubes[0];
+
+    state.teams.home = { name: homeKey, players: [...cloudRosters[homeKey]] };
+    state.teams.away = { name: awayKey, players: [...cloudRosters[awayKey]] };
+    saveState();
+    renderAll();
+
+    // También deja listos los selectores de la pestaña 3
+    const selHome = document.getElementById("sb-select-home");
+    const selAway = document.getElementById("sb-select-away");
+    const opts = clubes.map(c => `<option value="${c}">${c} (${cloudRosters[c].length})</option>`).join("");
+    selHome.innerHTML = opts;
+    selAway.innerHTML = opts;
+    selHome.value = homeKey;
+    selAway.value = awayKey;
+    document.getElementById("sb-club-selectors").classList.remove("hidden");
+  } catch (err) {
+    console.warn("Auto-carga de planteles omitida (sin conexión):", err);
+  }
+}
+
 renderAll();
+autoLoadRostersIfNeeded();
