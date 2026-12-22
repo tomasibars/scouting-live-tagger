@@ -108,6 +108,7 @@ function renderPlayers() {
     container.appendChild(btn);
   });
 }
+
 function renderPlayTypes() {
   const container = document.getElementById("playtypes-grid");
   container.innerHTML = "";
@@ -314,6 +315,7 @@ function renderSetupInputs() {
   document.getElementById("input-home-roster").value = state.teams.home.players.map(p => `${p.num}, ${p.name}`).join("\n");
   document.getElementById("input-away-roster").value = state.teams.away.players.map(p => `${p.num}, ${p.name}`).join("\n");
 }
+
 function renderChecklist() {
   ["home", "away"].forEach(side => {
     const team = state.teams[side];
@@ -357,6 +359,7 @@ function renderChecklist() {
     });
   });
 }
+
 function parseRosterText(txt) {
   return txt
     .split("\n")
@@ -507,6 +510,9 @@ document.getElementById("btn-export-csv").addEventListener("click", () => {
 });
 
 document.getElementById("btn-demo-data").addEventListener("click", () => {
+  if (state.events.length && !confirm("Esto reemplaza las jugadas actuales por el 1er tiempo de prueba. ¿Continuar?")) return;
+  state.events = [];
+
   const samples = [
     ["home", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "1C"],
     ["home", 2, "Catch & Shoot", "3P", 3, 1, 1, 1, 0, "Hombre", "1C"],
@@ -556,8 +562,10 @@ document.getElementById("btn-reset-match").addEventListener("click", () => {
   renderAll();
   showToast("🗑 Partido reiniciado");
 });
+
 /* === CONEXIÓN SUPABASE === */
 let cloudRosters = {};
+let lastSyncedCount = null;
 
 document.getElementById("btn-sb-load").addEventListener("click", async () => {
   try {
@@ -622,15 +630,29 @@ document.getElementById("btn-add-player").addEventListener("click", async () => 
 
 document.getElementById("btn-sb-sync").addEventListener("click", async () => {
   if (!state.events.length) return showToast("Cargá al menos 1 jugada antes de guardar");
+  if (lastSyncedCount === state.events.length) {
+    if (!confirm("Ya guardaste este partido con la misma cantidad de jugadas. ¿Querés guardarlo otra vez?")) return;
+  }
+
+  const btn = document.getElementById("btn-sb-sync");
+  const textoOriginal = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Guardando...";
+
   try {
-    showToast("☁️ Guardando partido en Supabase...");
+    showToast("Guardando partido en Supabase...");
     const matchId = await sbGuardarPartido(state.teams.home.name, state.teams.away.name, state.events);
+    lastSyncedCount = state.events.length;
     showToast(`✓ Partido #${matchId} guardado (${state.events.length} jugadas)`);
   } catch (err) {
     console.error(err);
-    showToast("❌ Error al guardar partido en Supabase");
+    showToast("Error al guardar partido en Supabase");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = textoOriginal;
   }
 });
+
 async function autoLoadRostersIfNeeded() {
   const isGeneric =
     state.teams.home.players.length === 0 ||
