@@ -383,6 +383,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.p-star {
+  color: var(--amber);
+  margin-left: 4px;
+}
+
 .player-btn.selected .p-num { color: #93c5fd; }
 .player-btn.away-mode.selected .p-num { color: #fda4af; }
 
@@ -711,19 +716,19 @@ body {
 
 .checklist-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 8px;
 }
 
 .chk-item {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 8px 11px;
+  padding: 8px 10px;
   border-radius: 8px;
   background: var(--surface-2);
   border: 1px solid var(--border);
-  cursor: pointer;
   font-size: 0.82rem;
   font-weight: 500;
   user-select: none;
@@ -735,16 +740,56 @@ body {
   border-color: var(--border-strong);
 }
 
+.chk-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.chk-label span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .chk-item input[type="checkbox"] {
   accent-color: var(--green);
   width: 15px;
   height: 15px;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .chk-item.inactive {
   opacity: 0.4;
+}
+
+.chk-item.inactive .chk-label span {
   text-decoration: line-through;
+}
+
+.star-btn {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.14s ease, transform 0.1s ease;
+}
+
+.star-btn:hover {
+  color: var(--text);
+  transform: scale(1.12);
+}
+
+.star-btn.pinned {
+  color: var(--amber);
 }
 
 /* === BUTTONS === */

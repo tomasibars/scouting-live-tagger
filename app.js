@@ -93,13 +93,16 @@ function renderPlayers() {
   const container = document.getElementById("players-grid");
   container.innerHTML = "";
   const activePlayers = state.teams[ui.activeTeam].players.filter(p => p.active !== false);
-  const list = [...activePlayers, { num: "EQ", name: "Equipo" }];
+  const pinned = activePlayers.filter(p => p.pinned);
+  const regular = activePlayers.filter(p => !p.pinned);
+  const list = [...pinned, ...regular, { num: "EQ", name: "Equipo" }];
 
   list.forEach(p => {
     const btn = document.createElement("button");
     const isSel = ui.selectedPlayer && ui.selectedPlayer.num === p.num && ui.selectedPlayer.name === p.name;
     btn.className = `player-btn ${ui.activeTeam === "away" ? "away-mode" : ""} ${isSel ? "selected" : ""}`;
-    btn.innerHTML = `<span class="p-num">#${p.num}</span><span class="p-name">${p.name}</span>`;
+    const starMark = p.pinned ? `<span class="p-star">★</span>` : "";
+    btn.innerHTML = `<span class="p-num">#${p.num}${starMark}</span><span class="p-name">${p.name}</span>`;
     btn.addEventListener("click", () => {
       ui.selectedPlayer = p;
       renderPlayers();
@@ -328,8 +331,11 @@ function renderChecklist() {
 
     team.players.forEach(p => {
       const isActive = p.active !== false;
+      const row = document.createElement("div");
+      row.className = `chk-item ${isActive ? "" : "inactive"}`;
+
       const label = document.createElement("label");
-      label.className = `chk-item ${isActive ? "" : "inactive"}`;
+      label.className = "chk-label";
 
       const cb = document.createElement("input");
       cb.type = "checkbox";
@@ -355,7 +361,22 @@ function renderChecklist() {
 
       label.appendChild(cb);
       label.appendChild(span);
-      container.appendChild(label);
+
+      const starBtn = document.createElement("button");
+      starBtn.type = "button";
+      starBtn.className = `star-btn ${p.pinned ? "pinned" : ""}`;
+      starBtn.title = p.pinned ? "Quitar de titulares / arriba" : "Fijar arriba en Etiquetar";
+      starBtn.textContent = p.pinned ? "★" : "☆";
+      starBtn.addEventListener("click", () => {
+        p.pinned = !p.pinned;
+        saveState();
+        renderPlayers();
+        renderChecklist();
+      });
+
+      row.appendChild(label);
+      row.appendChild(starBtn);
+      container.appendChild(row);
     });
   });
 }
