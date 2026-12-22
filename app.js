@@ -249,13 +249,13 @@ function renderReport() {
   const alerts = [];
   playRows.forEach(r => {
     if (r.poss >= 3 && r.ppp >= 1.1) {
-      alerts.push({ cls: "good", txt: `🔥 <strong>${r.name}</strong> está produciendo <strong>${r.ppp.toFixed(2)} PPP</strong> (${r.pts} pts en ${r.poss} pos).` });
+      alerts.push({ cls: "good", txt: `<strong>${r.name}</strong> está produciendo <strong>${r.ppp.toFixed(2)} PPP</strong> (${r.pts} pts en ${r.poss} pos).` });
     } else if (r.poss >= 3 && r.ppp <= 0.65) {
-      alerts.push({ cls: "bad", txt: `⚠️ <strong>${r.name}</strong> está atascado: apenas <strong>${r.ppp.toFixed(2)} PPP</strong> (${r.pts} pts en ${r.poss} pos).` });
+      alerts.push({ cls: "bad", txt: `<strong>${r.name}</strong> está atascado: apenas <strong>${r.ppp.toFixed(2)} PPP</strong> (${r.pts} pts en ${r.poss} pos).` });
     }
   });
   if (poss >= 5 && Number(tovPct) >= 20) {
-    alerts.push({ cls: "bad", txt: `⚠️ Pérdidas altas: <strong>${tovPct}%</strong> de las posesiones terminaron en pérdida (${tov}/${poss}).` });
+    alerts.push({ cls: "bad", txt: `Pérdidas altas: <strong>${tovPct}%</strong> de las posesiones terminaron en pérdida (${tov}/${poss}).` });
   }
 
   document.getElementById("report-alerts").innerHTML = alerts.length
@@ -482,8 +482,8 @@ document.getElementById("btn-copy-wa").addEventListener("click", () => {
     .map(([k, v]) => `• ${k}: ${(v.pts / v.poss).toFixed(2)} PPP (${v.pts} pts / ${v.poss} pos)`)
     .join("\n");
 
-  const txt = `🏀 *REPORTE ENTRETIEMPO — ${teamName}*\nDefensa: ${ui.reportDefense} | ${pts} pts en ${poss} pos (${ppp} PPP)\n\n${lines}`;
-  navigator.clipboard.writeText(txt).then(() => showToast("📋 Resumen copiado para WhatsApp"));
+  const txt = `*REPORTE ENTRETIEMPO - ${teamName}*\nDefensa: ${ui.reportDefense} | ${pts} pts en ${poss} pos (${ppp} PPP)\n\n${lines}`;
+  navigator.clipboard.writeText(txt).then(() => showToast("✓ Resumen copiado para WhatsApp"));
 });
 
 document.getElementById("btn-save-rosters").addEventListener("click", () => {
@@ -552,7 +552,7 @@ document.getElementById("btn-demo-data").addEventListener("click", () => {
   });
   saveState();
   renderAll();
-  showToast("⚡ 1er tiempo de prueba cargado");
+  showToast("✓ 1er tiempo de prueba cargado");
 });
 
 document.getElementById("btn-reset-match").addEventListener("click", () => {
@@ -560,7 +560,7 @@ document.getElementById("btn-reset-match").addEventListener("click", () => {
   state.events = [];
   saveState();
   renderAll();
-  showToast("🗑 Partido reiniciado");
+  showToast("Partido reiniciado");
 });
 
 /* === CONEXIÓN SUPABASE === */
@@ -569,7 +569,7 @@ let lastSyncedCount = null;
 
 document.getElementById("btn-sb-load").addEventListener("click", async () => {
   try {
-    showToast("⏳ Conectando con Supabase...");
+    showToast("Conectando con Supabase...");
     cloudRosters = await sbFetchPlanteles();
     const clubes = Object.keys(cloudRosters);
 
@@ -589,7 +589,7 @@ document.getElementById("btn-sb-load").addEventListener("click", async () => {
     showToast(`✓ ${clubes.length} clubes cargados desde la nube`);
   } catch (err) {
     console.error(err);
-    showToast("❌ Error al conectar con Supabase");
+    showToast("Error al conectar con Supabase");
   }
 });
 
