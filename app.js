@@ -30,13 +30,17 @@ const DEFAULT_STATE = {
 
 let state = loadState();
 let ui = {
+  mode: "live", // "live" | "scouting"
   quarter: "1C",
   defense: "Hombre",
   activeTeam: "home",
   selectedPlayer: null,
   selectedPlayType: null,
+  selectedPoint: null, // { x, y, zone, side }
   reportTeam: "home",
   reportDefense: "Todas",
+  mapPlay: "Todas",
+  mapPlayer: "Todos",
 };
 
 function loadState() {
@@ -61,17 +65,71 @@ function showToast(msg) {
   showToast._t = setTimeout(() => el.classList.add("hidden"), 2200);
 }
 
+/* === CLASIFICACIÓN ESPACIAL EN MEDIA CANCHA (0-100) === */
+function classifyCourtPoint(x, y) {
+  const side = x < 36 ? "Izquierda" : x > 64 ? "Derecha" : "Centro";
+  const dx = (x - 50) * 5;
+  const dy = (y - 11.06) * 4.7;
+  const dist = Math.hypot(dx, dy);
+
+  let zone = "Media Dist. Eje";
+  if (x >= 33.6 && x <= 66.4 && y <= 41) {
+    zone = "Pintura";
+  } else if (y <= 22 && x < 12) {
+    zone = "Esquina Izq.";
+  } else if (y <= 22 && x > 88) {
+    zone = "Esquina Der.";
+  } else if (dist >= 225) {
+    if (x < 36) zone = "Ala Izq. (3P)";
+    else if (x > 64) zone = "Ala Der. (3P)";
+    else zone = "Eje (3P)";
+  } else {
+    if (x < 36) zone = "Media Dist. Izq.";
+    else if (x > 64) zone = "Media Dist. Der.";
+    else zone = "Media Dist. Eje";
+  }
+  return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), zone, side };
+}
+
 /* === RENDER GENERAL === */
 function renderAll() {
   renderHeader();
+  renderMode();
   renderPlayers();
   renderPlayTypes();
   renderOutcomes();
+  renderCourtMarker();
   renderSteps();
   renderFeed();
   renderReport();
   renderSetupInputs();
   renderChecklist();
+}
+
+function renderMode() {
+  const isScouting = ui.mode === "scouting";
+  document.getElementById("court-panel").classList.toggle("hidden", !isScouting);
+  document.getElementById("tagger-grid").classList.toggle("scouting-layout", isScouting);
+  document.getElementById("step-court-chip").classList.toggle("hidden", !isScouting);
+  document.getElementById("step-court-arrow").classList.toggle("hidden", !isScouting);
+}
+
+function renderCourtMarker() {
+  const marker = document.getElementById("tagger-court-marker");
+  const badge = document.getElementById("court-zone-badge");
+  if (!ui.selectedPoint) {
+    marker.classList.add("hidden");
+    badge.textContent = "Tocá la cancha";
+    return;
+  }
+  const cx = (ui.selectedPoint.x / 100) * 500;
+  const cy = (ui.selectedPoint.y / 100) * 470;
+  marker.querySelectorAll("circle").forEach(c => {
+    c.setAttribute("cx", cx);
+    c.setAttribute("cy", cy);
+  });
+  marker.classList.remove("hidden");
+  badge.textContent = `${ui.selectedPoint.zone} · ${ui.selectedPoint.side}`;
 }
 
 function renderHeader() {
@@ -142,13 +200,19 @@ function renderOutcomes() {
 
 function renderSteps() {
   const s1 = document.getElementById("step-1-chip");
+  const sCourt = document.getElementById("step-court-chip");
   const s2 = document.getElementById("step-2-chip");
+
   document.getElementById("step-1-text").textContent = ui.selectedPlayer
     ? `#${ui.selectedPlayer.num} ${ui.selectedPlayer.name}`
     : "Elegí jugador";
+  document.getElementById("step-court-text").textContent = ui.selectedPoint
+    ? ui.selectedPoint.zone
+    : "Zona (opcional)";
   document.getElementById("step-2-text").textContent = ui.selectedPlayType || "Tipo de jugada";
 
   s1.classList.toggle("done", Boolean(ui.selectedPlayer));
+  sCourt.classList.toggle("done", Boolean(ui.selectedPoint));
   s2.classList.toggle("done", Boolean(ui.selectedPlayType));
 }
 
@@ -165,6 +229,7 @@ function handleOutcomeClick(out) {
 }
 
 function registerEvent(outId, outLabel, pts, fga, fgm, t3m, tov) {
+  const pt = ui.mode === "scouting" ? ui.selectedPoint : null;
   const ev = {
     id: Date.now() + Math.random().toString(16).slice(2, 6),
     ts: new Date().toISOString(),
@@ -182,16 +247,22 @@ function registerEvent(outId, outLabel, pts, fga, fgm, t3m, tov) {
     fgm,
     t3m,
     tov,
+    pos_x: pt ? pt.x : null,
+    pos_y: pt ? pt.y : null,
+    zone: pt ? pt.zone : null,
+    side: pt ? pt.side : null,
   };
   state.events.push(ev);
   saveState();
 
   ui.selectedPlayer = null;
   ui.selectedPlayType = null;
+  ui.selectedPoint = null;
   document.getElementById("ft-picker").classList.add("hidden");
 
   renderAll();
-  showToast(`✓ ${ev.playerName} · ${ev.playType} · ${ev.outcomeLabel}`);
+  const zoneTag = ev.zone ? ` · ${ev.zone}` : "";
+  showToast(`✓ ${ev.playerName} · ${ev.playType}${zoneTag} · ${ev.outcomeLabel}`);
 }
 
 function renderFeed() {
@@ -203,15 +274,16 @@ function renderFeed() {
   }
   const latest = state.events.slice(-8).reverse();
   feed.innerHTML = latest
-    .map(
-      e => `<div class="feed-chip ${e.team}">
-        <strong>${e.quarter}</strong> · ${e.defense} · #${e.playerNum} ${e.playerName} → ${e.playType} (<strong>${e.outcomeLabel}</strong>)
-      </div>`
-    )
+    .map(e => {
+      const z = e.zone ? ` · <em>${e.zone}</em>` : "";
+      return `<div class="feed-chip ${e.team}">
+        <strong>${e.quarter}</strong> · ${e.defense} · #${e.playerNum} ${e.playerName} → ${e.playType}${z} (<strong>${e.outcomeLabel}</strong>)
+      </div>`;
+    })
     .join("");
 }
 
-/* === REPORTE ENTRETIEMPO === */
+/* === REPORTE ENTRETIEMPO + MAPA ESPACIAL === */
 function renderReport() {
   const filtered = state.events.filter(
     e => e.team === ui.reportTeam && (ui.reportDefense === "Todas" || e.defense === ui.reportDefense)
@@ -309,6 +381,93 @@ function renderReport() {
         })
         .join("")
     : `<span class="empty-msg">Sin datos en este filtro.</span>`;
+
+  renderSpatialReport(filtered);
+}
+
+function renderSpatialReport(filtered) {
+  const playSel = document.getElementById("map-filter-play");
+  const playerSel = document.getElementById("map-filter-player");
+
+  const playOpts = ["Todas", ...new Set(filtered.map(e => e.playType))];
+  const playerOpts = ["Todos", ...new Set(filtered.map(e => `#${e.playerNum} ${e.playerName}`))];
+
+  if (!playOpts.includes(ui.mapPlay)) ui.mapPlay = "Todas";
+  if (!playerOpts.includes(ui.mapPlayer)) ui.mapPlayer = "Todos";
+
+  playSel.innerHTML = playOpts.map(p => `<option value="${p}">${p === "Todas" ? "Todas las jugadas" : p}</option>`).join("");
+  playerSel.innerHTML = playerOpts.map(p => `<option value="${p}">${p === "Todos" ? "Todos los jugadores" : p}</option>`).join("");
+  playSel.value = ui.mapPlay;
+  playerSel.value = ui.mapPlayer;
+
+  const spatialEvents = filtered.filter(e => {
+    if (e.pos_x == null || e.pos_y == null) return false;
+    if (ui.mapPlay !== "Todas" && e.playType !== ui.mapPlay) return false;
+    if (ui.mapPlayer !== "Todos" && `#${e.playerNum} ${e.playerName}` !== ui.mapPlayer) return false;
+    return true;
+  });
+
+  // Dibujar puntos en la media cancha SVG
+  const svgGroup = document.getElementById("report-court-points");
+  svgGroup.innerHTML = spatialEvents
+    .map(e => {
+      const cx = (e.pos_x / 100) * 500;
+      const cy = (e.pos_y / 100) * 470;
+      const title = `${e.quarter} · #${e.playerNum} ${e.playerName} · ${e.playType} (${e.outcomeLabel})`;
+      if (e.fgm > 0) {
+        return `<circle cx="${cx}" cy="${cy}" r="7.5" fill="#10b981" fill-opacity="0.88" stroke="#060913" stroke-width="1.5"><title>${title}</title></circle>`;
+      }
+      if (e.fga > 0 && e.fgm === 0) {
+        return `<g stroke="#f43f5e" stroke-width="2.6" stroke-linecap="round"><line x1="${cx - 6}" y1="${cy - 6}" x2="${cx + 6}" y2="${cy + 6}"/><line x1="${cx + 6}" y1="${cy - 6}" x2="${cx - 6}" y2="${cy + 6}"/><title>${title}</title></g>`;
+      }
+      return `<polygon points="${cx},${cy - 7} ${cx + 7},${cy} ${cx},${cy + 7} ${cx - 7},${cy}" fill="#f59e0b" fill-opacity="0.85" stroke="#060913" stroke-width="1.2"><title>${title}</title></polygon>`;
+    })
+    .join("");
+
+  // Tendencia por Lado (Izquierda / Centro / Derecha)
+  const sides = ["Izquierda", "Centro", "Derecha"];
+  const totalSpatial = spatialEvents.length;
+  document.getElementById("report-sides").innerHTML = sides
+    .map(s => {
+      const evs = spatialEvents.filter(e => e.side === s);
+      const count = evs.length;
+      const pct = totalSpatial ? Math.round((count / totalSpatial) * 100) : 0;
+      const sPts = evs.reduce((sum, e) => sum + e.pts, 0);
+      const sPpp = count ? (sPts / count).toFixed(2) : "0.00";
+      return `<div class="side-card">
+        <span class="side-title">${s}</span>
+        <span class="side-pct">${pct}%</span>
+        <span class="side-meta">${sPpp} PPP · ${sPts} pts (${count} pos)</span>
+      </div>`;
+    })
+    .join("");
+
+  // Eficiencia por Zona
+  const byZone = {};
+  spatialEvents.forEach(e => {
+    const z = e.zone || "Sin zona";
+    if (!byZone[z]) byZone[z] = { poss: 0, pts: 0 };
+    byZone[z].poss += 1;
+    byZone[z].pts += e.pts;
+  });
+
+  const zoneRows = Object.entries(byZone)
+    .map(([name, d]) => ({ name, ...d, ppp: d.pts / d.poss }))
+    .sort((a, b) => b.poss - a.poss);
+
+  document.getElementById("report-zones").innerHTML = zoneRows.length
+    ? zoneRows
+        .map(r => {
+          const w = Math.min((r.ppp / 1.6) * 100, 100);
+          const color = r.ppp >= 1.05 ? "#10b981" : r.ppp >= 0.8 ? "#eab308" : "#f43f5e";
+          return `<div class="bar-row">
+            <div class="bar-name">${r.name}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${color};"></div></div>
+            <div class="bar-meta"><strong>${r.ppp.toFixed(2)}</strong> (${r.pts} pts · ${r.poss} pos)</div>
+          </div>`;
+        })
+        .join("")
+    : `<span class="empty-msg">Activá el Modo Scouting (Video) o cargá la Demo para ver el mapa espacial.</span>`;
 }
 
 /* === PLANTELES Y EXPORTACIÓN === */
@@ -411,6 +570,35 @@ document.querySelectorAll(".nav-btn").forEach(btn => {
   });
 });
 
+document.querySelectorAll("#mode-group .pill-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#mode-group .pill-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ui.mode = btn.dataset.mode;
+    ui.selectedPoint = null;
+    renderMode();
+    renderCourtMarker();
+    renderSteps();
+    showToast(ui.mode === "scouting" ? "🎯 Modo Scouting: cancha táctil activada" : "⚡ Modo En Vivo: flujo rápido de 3 toques");
+  });
+});
+
+document.getElementById("tagger-court-svg").addEventListener("click", evt => {
+  const svg = evt.currentTarget;
+  const rect = svg.getBoundingClientRect();
+  const x = Math.max(0, Math.min(100, ((evt.clientX - rect.left) / rect.width) * 100));
+  const y = Math.max(0, Math.min(100, ((evt.clientY - rect.top) / rect.height) * 100));
+  ui.selectedPoint = classifyCourtPoint(x, y);
+  renderCourtMarker();
+  renderSteps();
+});
+
+document.getElementById("btn-clear-court").addEventListener("click", () => {
+  ui.selectedPoint = null;
+  renderCourtMarker();
+  renderSteps();
+});
+
 document.querySelectorAll("#quarter-group .pill-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     document.querySelectorAll("#quarter-group .pill-btn").forEach(b => b.classList.remove("active"));
@@ -452,9 +640,11 @@ document.getElementById("ft-cancel").addEventListener("click", () => {
 document.getElementById("btn-clear-sel").addEventListener("click", () => {
   ui.selectedPlayer = null;
   ui.selectedPlayType = null;
+  ui.selectedPoint = null;
   document.getElementById("ft-picker").classList.add("hidden");
   renderPlayers();
   renderPlayTypes();
+  renderCourtMarker();
   renderSteps();
 });
 
@@ -471,6 +661,8 @@ document.querySelectorAll("#report-team-filter .pill-btn").forEach(btn => {
     document.querySelectorAll("#report-team-filter .pill-btn").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
     ui.reportTeam = btn.dataset.rteam;
+    ui.mapPlay = "Todas";
+    ui.mapPlayer = "Todos";
     renderReport();
   });
 });
@@ -482,6 +674,16 @@ document.querySelectorAll("#report-def-filter .pill-btn").forEach(btn => {
     ui.reportDefense = btn.dataset.rdef;
     renderReport();
   });
+});
+
+document.getElementById("map-filter-play").addEventListener("change", e => {
+  ui.mapPlay = e.target.value;
+  renderReport();
+});
+
+document.getElementById("map-filter-player").addEventListener("change", e => {
+  ui.mapPlayer = e.target.value;
+  renderReport();
 });
 
 document.getElementById("btn-copy-wa").addEventListener("click", () => {
@@ -523,7 +725,7 @@ document.getElementById("btn-export-json").addEventListener("click", () => {
 });
 
 document.getElementById("btn-export-csv").addEventListener("click", () => {
-  const headers = ["quarter", "defense", "teamName", "playerNum", "playerName", "playType", "outcome", "pts", "fga", "fgm", "t3m", "tov"];
+  const headers = ["quarter", "defense", "teamName", "playerNum", "playerName", "playType", "outcome", "pts", "fga", "fgm", "t3m", "tov", "pos_x", "pos_y", "zone", "side"];
   const rows = state.events.map(e => headers.map(h => JSON.stringify(e[h] ?? "")).join(","));
   const csv = [headers.join(","), ...rows].join("\n");
   const fname = `live_${state.teams.home.name}_vs_${state.teams.away.name}.csv`.replace(/\s+/g, "_");
@@ -531,27 +733,61 @@ document.getElementById("btn-export-csv").addEventListener("click", () => {
 });
 
 document.getElementById("btn-demo-data").addEventListener("click", () => {
-  if (state.events.length && !confirm("Esto reemplaza las jugadas actuales por el 1er tiempo de prueba. ¿Continuar?")) return;
+  if (state.events.length && !confirm("Esto reemplaza las jugadas actuales por el partido de prueba completo. ¿Continuar?")) return;
   state.events = [];
 
+  // [team, pIdx, playType, out, pts, fga, fgm, t3m, tov, def, q, x, y]
   const samples = [
-    ["home", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "1C"],
-    ["home", 2, "Catch & Shoot", "3P", 3, 1, 1, 1, 0, "Hombre", "1C"],
-    ["home", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "1C"],
-    ["home", 4, "Poste Bajo", "ERR2", 0, 1, 0, 0, 0, "Hombre", "1C"],
-    ["home", 1, "Transición", "2P", 2, 1, 1, 0, 0, "Hombre", "2C"],
-    ["home", 0, "PnR Manejador", "TOV", 0, 0, 0, 0, 1, "Zona", "2C"],
-    ["home", 2, "Catch & Shoot", "ERR3", 0, 1, 0, 0, 0, "Zona", "2C"],
-    ["home", 3, "Rebote Ofensivo", "2P", 2, 1, 1, 0, 0, "Zona", "2C"],
-    ["away", 0, "PnR Manejador", "3P", 3, 1, 1, 1, 0, "Hombre", "1C"],
-    ["away", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "1C"],
-    ["away", 0, "PnR Manejador", "FT_2", 2, 0, 0, 0, 0, "Hombre", "2C"],
-    ["away", 2, "Aislado (1vs1)", "ERR2", 0, 1, 0, 0, 0, "Hombre", "2C"],
-    ["away", 3, "Transición", "2P", 2, 1, 1, 0, 0, "Hombre", "2C"],
-    ["away", 1, "Aislado (1vs1)", "TOV", 0, 0, 0, 0, 1, "Zona", "2C"],
+    // EL TALA (Home) — 22 posesiones (~26 pts, fuerte en PnR lado derecho y Transición, flojo en Poste Bajo)
+    ["home", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "1C", 68, 28],
+    ["home", 0, "PnR Manejador", "3P", 3, 1, 1, 1, 0, "Hombre", "1C", 74, 58],
+    ["home", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "1C", 62, 22],
+    ["home", 0, "PnR Manejador", "FT_2", 2, 0, 0, 0, 0, "Hombre", "2C", 58, 16],
+    ["home", 0, "PnR Manejador", "ERR2", 0, 1, 0, 0, 0, "Hombre", "2C", 28, 34],
+    ["home", 0, "PnR Manejador", "TOV", 0, 0, 0, 0, 1, "Zona", "2C", 30, 48],
+    ["home", 2, "Catch & Shoot", "3P", 3, 1, 1, 1, 0, "Hombre", "1C", 8, 14],
+    ["home", 2, "Catch & Shoot", "3P", 3, 1, 1, 1, 0, "Zona", "1C", 92, 15],
+    ["home", 2, "Catch & Shoot", "ERR3", 0, 1, 0, 0, 0, "Zona", "2C", 50, 62],
+    ["home", 2, "Catch & Shoot", "3P", 3, 1, 1, 1, 0, "Zona", "2C", 16, 46],
+    ["home", 1, "Transición", "2P", 2, 1, 1, 0, 0, "Hombre", "1C", 54, 14],
+    ["home", 1, "Transición", "2P", 2, 1, 1, 0, 0, "Hombre", "2C", 46, 15],
+    ["home", 1, "Transición", "FT_2", 2, 0, 0, 0, 0, "Hombre", "2C", 52, 18],
+    ["home", 3, "Transición", "2P", 2, 1, 1, 0, 0, "Hombre", "2C", 48, 12],
+    ["home", 4, "Poste Bajo", "ERR2", 0, 1, 0, 0, 0, "Hombre", "1C", 38, 22],
+    ["home", 4, "Poste Bajo", "ERR2", 0, 1, 0, 0, 0, "Hombre", "1C", 60, 20],
+    ["home", 4, "Poste Bajo", "2P", 2, 1, 1, 0, 0, "Hombre", "2C", 42, 18],
+    ["home", 4, "Poste Bajo", "TOV", 0, 0, 0, 0, 1, "Zona", "2C", 39, 25],
+    ["home", 3, "Rebote Ofensivo", "2P", 2, 1, 1, 0, 0, "Zona", "1C", 50, 14],
+    ["home", 3, "PnR Continuador", "2P", 2, 1, 1, 0, 0, "Hombre", "2C", 52, 17],
+    ["home", 1, "Aislado (1vs1)", "ERR2", 0, 1, 0, 0, 0, "Hombre", "2C", 72, 32],
+    ["home", 2, "Corte / Puerta Atrás", "2P", 2, 1, 1, 0, 0, "Hombre", "2C", 44, 16],
+
+    // TEMPERLEY (Away) — 20 posesiones (~24 pts, muy cargado a la izquierda en PnR)
+    ["away", 0, "PnR Manejador", "3P", 3, 1, 1, 1, 0, "Hombre", "1C", 24, 54],
+    ["away", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "1C", 32, 26],
+    ["away", 0, "PnR Manejador", "FT_2", 2, 0, 0, 0, 0, "Hombre", "1C", 40, 18],
+    ["away", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "2C", 28, 30],
+    ["away", 0, "PnR Manejador", "ERR3", 0, 1, 0, 0, 0, "Zona", "2C", 78, 52],
+    ["away", 1, "Catch & Shoot", "3P", 3, 1, 1, 1, 0, "Hombre", "1C", 91, 16],
+    ["away", 1, "Catch & Shoot", "ERR3", 0, 1, 0, 0, 0, "Zona", "1C", 12, 18],
+    ["away", 1, "Catch & Shoot", "3P", 3, 1, 1, 1, 0, "Zona", "2C", 84, 44],
+    ["away", 2, "Aislado (1vs1)", "ERR2", 0, 1, 0, 0, 0, "Hombre", "1C", 68, 36],
+    ["away", 2, "Aislado (1vs1)", "2P", 2, 1, 1, 0, 0, "Hombre", "2C", 62, 24],
+    ["away", 2, "Aislado (1vs1)", "TOV", 0, 0, 0, 0, 1, "Zona", "2C", 55, 38],
+    ["away", 2, "Aislado (1vs1)", "ERR2", 0, 1, 0, 0, 0, "Zona", "2C", 34, 34],
+    ["away", 3, "Transición", "2P", 2, 1, 1, 0, 0, "Hombre", "1C", 49, 13],
+    ["away", 3, "Transición", "2P", 2, 1, 1, 0, 0, "Hombre", "2C", 53, 15],
+    ["away", 4, "Poste Bajo", "2P", 2, 1, 1, 0, 0, "Hombre", "1C", 58, 20],
+    ["away", 4, "Poste Bajo", "ERR2", 0, 1, 0, 0, 0, "Hombre", "2C", 42, 22],
+    ["away", 4, "Rebote Ofensivo", "FT_1", 1, 0, 0, 0, 0, "Hombre", "2C", 50, 16],
+    ["away", 1, "PnR Continuador", "ERR2", 0, 1, 0, 0, 0, "Hombre", "2C", 48, 22],
+    ["away", 0, "PnR Manejador", "TOV", 0, 0, 0, 0, 1, "Zona", "2C", 68, 46],
+    ["away", 3, "Corte / Puerta Atrás", "ERR2", 0, 1, 0, 0, 0, "Hombre", "2C", 56, 16],
   ];
-  samples.forEach(([team, pIdx, pt, out, pts, fga, fgm, t3m, tov, def, q]) => {
+
+  samples.forEach(([team, pIdx, pt, out, pts, fga, fgm, t3m, tov, def, q, x, y]) => {
     const p = state.teams[team].players[pIdx] || { num: "EQ", name: "Equipo" };
+    const geo = classifyCourtPoint(x, y);
     state.events.push({
       id: Date.now() + Math.random().toString(16).slice(2, 6),
       ts: new Date().toISOString(),
@@ -569,11 +805,15 @@ document.getElementById("btn-demo-data").addEventListener("click", () => {
       fgm,
       t3m,
       tov,
+      pos_x: geo.x,
+      pos_y: geo.y,
+      zone: geo.zone,
+      side: geo.side,
     });
   });
   saveState();
   renderAll();
-  showToast("✓ 1er tiempo de prueba cargado");
+  showToast("✓ Demo completa cargada (42 posesiones + mapa espacial)");
 });
 
 document.getElementById("btn-reset-match").addEventListener("click", () => {
@@ -601,7 +841,7 @@ document.getElementById("btn-sb-load").addEventListener("click", async () => {
 
     const selHome = document.getElementById("sb-select-home");
     const selAway = document.getElementById("sb-select-away");
-    const opts = clubes.map((c) => `<option value="${c}">${c} (${cloudRosters[c].length})</option>`).join("");
+    const opts = clubes.map(c => `<option value="${c}">${c} (${cloudRosters[c].length})</option>`).join("");
     selHome.innerHTML = opts;
     selAway.innerHTML = opts;
     if (clubes.length > 1) selAway.selectedIndex = 1;
@@ -694,7 +934,6 @@ async function autoLoadRostersIfNeeded() {
     saveState();
     renderAll();
 
-    // También deja listos los selectores de la pestaña 3
     const selHome = document.getElementById("sb-select-home");
     const selAway = document.getElementById("sb-select-away");
     const opts = clubes.map(c => `<option value="${c}">${c} (${cloudRosters[c].length})</option>`).join("");

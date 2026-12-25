@@ -40,10 +40,18 @@
       </nav>
     </header>
 
-    <!-- TAB 1: ETIQUETADOR EN VIVO -->
+    <!-- TAB 1: ETIQUETADOR -->
     <main id="tab-tagger" class="tab-panel active">
       <!-- CONTEXTO FIJO -->
       <section class="context-bar">
+        <div class="ctx-group">
+          <span class="ctx-label">Modo</span>
+          <div class="pill-group mode-group" id="mode-group">
+            <button class="pill-btn active" data-mode="live">⚡ En Vivo</button>
+            <button class="pill-btn" data-mode="scouting">🎯 Scouting (Video)</button>
+          </div>
+        </div>
+
         <div class="ctx-group">
           <span class="ctx-label">Cuarto</span>
           <div class="pill-group" id="quarter-group">
@@ -68,13 +76,18 @@
         </div>
       </section>
 
-      <!-- BARRA DE ESTADO DE LOS 3 TOQUES -->
+      <!-- BARRA DE ESTADO DE LOS TOQUES -->
       <section class="step-tracker">
         <div class="step-chip" id="step-1-chip">
           <span class="step-num">1</span>
           <span id="step-1-text">Elegí jugador</span>
         </div>
         <span class="step-arrow">→</span>
+        <div class="step-chip hidden" id="step-court-chip">
+          <span class="step-num">◎</span>
+          <span id="step-court-text">Zona (opcional)</span>
+        </div>
+        <span class="step-arrow hidden" id="step-court-arrow">→</span>
         <div class="step-chip" id="step-2-chip">
           <span class="step-num">2</span>
           <span id="step-2-text">Tipo de jugada</span>
@@ -88,7 +101,7 @@
       </section>
 
       <!-- GRILLA PRINCIPAL -->
-      <div class="tagger-grid">
+      <div class="tagger-grid" id="tagger-grid">
         <!-- COLUMNA 1: EQUIPO Y JUGADORES -->
         <section class="panel">
           <div class="panel-header">
@@ -101,7 +114,47 @@
           <div id="players-grid" class="players-grid"></div>
         </section>
 
-        <!-- COLUMNA 2: PLAY-TYPES Y RESULTADOS -->
+        <!-- COLUMNA CENTRAL (SOLO VISIBLE EN MODO SCOUTING): MEDIA CANCHA TÁCTIL -->
+        <section class="panel court-panel hidden" id="court-panel">
+          <div class="panel-header">
+            <h2>Ubicación en Cancha</h2>
+            <span id="court-zone-badge" class="zone-badge">Tocá la cancha</span>
+          </div>
+          <div class="court-wrapper">
+            <svg id="tagger-court-svg" class="court-svg" viewBox="0 0 500 470" xmlns="http://www.w3.org/2000/svg">
+              <!-- Fondo cancha -->
+              <rect x="0" y="0" width="500" height="470" rx="8" class="court-bg" />
+              <!-- Pintura / Zona restringida -->
+              <rect x="168" y="0" width="164" height="193" class="court-paint" />
+              <!-- Semicírculo tiros libres -->
+              <circle cx="250" cy="193" r="60" class="court-line" />
+              <!-- Línea de 3 puntos FIBA -->
+              <path d="M 30 0 L 30 100 A 225 225 0 0 0 470 100 L 470 0" class="court-line-3p" />
+              <!-- Semicírculo no-carga -->
+              <path d="M 208 52 A 42 42 0 0 0 292 52" class="court-line-thin" />
+              <!-- Tablero y Aro -->
+              <line x1="220" y1="36" x2="280" y2="36" class="court-backboard" />
+              <circle cx="250" cy="52" r="9" class="court-rim" />
+              <!-- Mitad de cancha -->
+              <line x1="0" y1="470" x2="500" y2="470" class="court-line" />
+              <path d="M 190 470 A 60 60 0 0 1 310 470" class="court-line-thin" />
+              <!-- Guías sutiles de lados (Izq / Centro / Der) -->
+              <line x1="180" y1="193" x2="180" y2="470" class="court-guide" />
+              <line x1="320" y1="193" x2="320" y2="470" class="court-guide" />
+              <!-- Marcador seleccionado -->
+              <g id="tagger-court-marker" class="hidden">
+                <circle cx="250" cy="250" r="14" class="marker-pulse" />
+                <circle cx="250" cy="250" r="6" class="marker-dot" />
+              </g>
+            </svg>
+          </div>
+          <div class="court-footer">
+            <span class="hint">1 toque fija zona y lado (opcional)</span>
+            <button id="btn-clear-court" class="btn-ghost" type="button">Limpiar punto</button>
+          </div>
+        </section>
+
+        <!-- COLUMNA DERECHA: PLAY-TYPES Y RESULTADOS -->
         <section class="panel panel-right">
           <div class="sub-block">
             <div class="panel-header">
@@ -116,7 +169,7 @@
             </div>
             <div id="outcomes-grid" class="outcomes-grid"></div>
 
-            <!-- SELECTOR RÁPIDO DE LIBRES (SOLO VISIBLE AL TOCAR FALTA/TL) -->
+            <!-- SELECTOR RÁPIDO DE LIBRES -->
             <div id="ft-picker" class="ft-picker hidden">
               <span class="ft-label">Puntos convertidos de libres:</span>
               <div class="ft-btns">
@@ -142,7 +195,7 @@
       </section>
     </main>
 
-    <!-- TAB 2: REPORTE ENTRETIEMPO / EN VIVO -->
+    <!-- TAB 2: REPORTE ENTRETIEMPO / SCOUTING -->
     <main id="tab-report" class="tab-panel">
       <section class="report-controls">
         <div class="ctx-group">
@@ -194,6 +247,54 @@
           <div id="report-players" class="bars-list"></div>
         </section>
       </div>
+
+      <!-- ANALÍTICA ESPACIAL (MAPA DE TIROS + TENDENCIAS POR LADO) -->
+      <section class="panel spatial-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Mapa Espacial y Tendencias de Lado (Modo Scouting)</h2>
+            <span class="hint">Círculo verde = Convertido · Cruz roja = Errado · Rombo ámbar = Pérdida / Falta</span>
+          </div>
+          <div class="spatial-filters">
+            <select id="map-filter-play" class="sb-input">
+              <option value="Todas">Todas las jugadas</option>
+            </select>
+            <select id="map-filter-player" class="sb-input">
+              <option value="Todos">Todos los jugadores</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="spatial-grid">
+          <div class="court-wrapper report-court-wrap">
+            <svg id="report-court-svg" class="court-svg" viewBox="0 0 500 470" xmlns="http://www.w3.org/2000/svg">
+              <rect x="0" y="0" width="500" height="470" rx="8" class="court-bg" />
+              <rect x="168" y="0" width="164" height="193" class="court-paint" />
+              <circle cx="250" cy="193" r="60" class="court-line" />
+              <path d="M 30 0 L 30 100 A 225 225 0 0 0 470 100 L 470 0" class="court-line-3p" />
+              <path d="M 208 52 A 42 42 0 0 0 292 52" class="court-line-thin" />
+              <line x1="220" y1="36" x2="280" y2="36" class="court-backboard" />
+              <circle cx="250" cy="52" r="9" class="court-rim" />
+              <line x1="0" y1="470" x2="500" y2="470" class="court-line" />
+              <path d="M 190 470 A 60 60 0 0 1 310 470" class="court-line-thin" />
+              <line x1="180" y1="193" x2="180" y2="470" class="court-guide" />
+              <line x1="320" y1="193" x2="320" y2="470" class="court-guide" />
+              <g id="report-court-points"></g>
+            </svg>
+          </div>
+
+          <div class="spatial-stats">
+            <div class="spatial-subblock">
+              <h3>Tendencia por Lado (Izq / Centro / Der)</h3>
+              <div id="report-sides" class="sides-grid"></div>
+            </div>
+            <div class="spatial-subblock">
+              <h3>Eficiencia por Zona de Cancha</h3>
+              <div id="report-zones" class="bars-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- TAB 3: PLANTELES Y EXPORTAR -->
@@ -262,7 +363,7 @@
             <button id="btn-export-json" class="btn-secondary">⬇ Exportar Partido (.json)</button>
             <button id="btn-export-csv" class="btn-secondary">⬇ Exportar Tabla (.csv)</button>
             <hr class="divider" />
-            <button id="btn-demo-data" class="btn-secondary">Cargar 1er Tiempo de Prueba (Demo)</button>
+            <button id="btn-demo-data" class="btn-secondary">Cargar Partido de Prueba Completo (Demo)</button>
             <button id="btn-reset-match" class="btn-danger">Reiniciar Partido (Borrar jugadas)</button>
           </div>
         </section>

@@ -879,3 +879,150 @@ body {
   .playtypes-grid { grid-template-columns: repeat(2, 1fr); }
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* === MODO SCOUTING Y MEDIA CANCHA TÁCTIL === */
+.mode-group .pill-btn[data-mode="scouting"].active {
+  background: var(--amber);
+  border-color: #fbbf24;
+  color: #060913;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.35);
+}
+
+.tagger-grid.scouting-layout {
+  grid-template-columns: 1fr 0.92fr 1.05fr;
+}
+
+.tagger-grid.scouting-layout .players-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.tagger-grid.scouting-layout .playtypes-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.zone-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fde68a;
+}
+
+.court-wrapper {
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+}
+
+.court-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  cursor: crosshair;
+  user-select: none;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45);
+}
+
+.court-bg { fill: #0b1222; }
+.court-paint { fill: rgba(59, 130, 246, 0.1); stroke: rgba(148, 163, 184, 0.35); stroke-width: 2; }
+.court-line { fill: none; stroke: rgba(148, 163, 184, 0.35); stroke-width: 2; }
+.court-line-3p { fill: none; stroke: rgba(245, 158, 11, 0.55); stroke-width: 2.2; }
+.court-line-thin { fill: none; stroke: rgba(148, 163, 184, 0.25); stroke-width: 1.5; }
+.court-guide { stroke: rgba(148, 163, 184, 0.12); stroke-width: 1.2; stroke-dasharray: 5 5; }
+.court-backboard { stroke: #cbd5e1; stroke-width: 3; }
+.court-rim { fill: none; stroke: #f97316; stroke-width: 2.5; }
+
+.marker-pulse { fill: rgba(245, 158, 11, 0.28); stroke: #f59e0b; stroke-width: 1.5; }
+.marker-dot { fill: #fbbf24; stroke: #060913; stroke-width: 1.5; }
+
+.court-footer {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* === ANALÍTICA ESPACIAL EN REPORTE === */
+.spatial-panel {
+  margin-top: 16px;
+}
+
+.spatial-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.spatial-grid {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.report-court-wrap {
+  max-width: 360px;
+}
+
+.report-court-wrap .court-svg {
+  cursor: default;
+}
+
+.spatial-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.spatial-subblock h3 {
+  margin: 0 0 10px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.sides-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.side-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.side-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.side-pct {
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.side-meta {
+  font-size: 0.76rem;
+  color: var(--text-soft);
+}
+
+@media (max-width: 1120px) {
+  .tagger-grid.scouting-layout,
+  .spatial-grid {
+    grid-template-columns: 1fr;
+  }
+}
