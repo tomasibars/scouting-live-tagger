@@ -37,7 +37,7 @@ async function sbAgregarJugador(equipo, numero, nombre) {
   if (!res.ok) throw new Error(`Error al guardar jugador (${res.status})`);
 }
 
-// 3. Guarda el partido completo y todas sus jugadas en Supabase
+// 3. Guarda el partido completo y todas sus jugadas (con o sin coordenadas espaciales)
 async function sbGuardarPartido(local, visitante, events) {
   const resMatch = await fetch(`${SUPABASE_URL}/rest/v1/partidos`, {
     method: "POST",
@@ -66,6 +66,10 @@ async function sbGuardarPartido(local, visitante, events) {
     fgm: e.fgm,
     t3m: e.t3m,
     tov: e.tov,
+    pos_x: e.pos_x ?? null,
+    pos_y: e.pos_y ?? null,
+    zona: e.zone ?? null,
+    lado: e.side ?? null,
   }));
 
   const resEv = await fetch(`${SUPABASE_URL}/rest/v1/eventos_tacticos`, {
@@ -76,4 +80,25 @@ async function sbGuardarPartido(local, visitante, events) {
   if (!resEv.ok) throw new Error(`Error al guardar jugadas (${resEv.status})`);
 
   return match.id;
+}
+
+// 4. Lista todos los partidos guardados de la temporada actual
+async function sbFetchPartidos() {
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/partidos?temporada=eq.${TEMPORADA_ACTUAL}&order=id.desc`,
+    { headers: SB_HEADERS }
+  );
+  if (!res.ok) throw new Error(`Error al leer partidos (${res.status})`);
+  return res.json();
+}
+
+// 5. Trae todo el historial táctico de un equipo en la temporada (para scouting acumulado)
+async function sbFetchEventosEquipo(equipoNombre) {
+  const encoded = encodeURIComponent(equipoNombre);
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/eventos_tacticos?equipo_nombre=eq.${encoded}&select=*,partidos!inner(temporada,local,visitante)&partidos.temporada=eq.${TEMPORADA_ACTUAL}`,
+    { headers: SB_HEADERS }
+  );
+  if (!res.ok) throw new Error(`Error al leer historial de ${equipoNombre} (${res.status})`);
+  return res.json();
 }
