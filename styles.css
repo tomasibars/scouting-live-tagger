@@ -871,15 +871,6 @@ body {
   background: rgba(148, 163, 184, 0.48);
 }
 
-@media (max-width: 960px) {
-  .app-shell { padding: 12px 14px 28px; }
-  .tagger-grid, .report-two-col, .setup-grid, .roster-editors {
-    grid-template-columns: 1fr;
-  }
-  .playtypes-grid { grid-template-columns: repeat(2, 1fr); }
-  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-}
-
 /* === MODO SCOUTING Y MEDIA CANCHA TÁCTIL === */
 .mode-group .pill-btn[data-mode="scouting"].active {
   background: var(--amber);
@@ -897,6 +888,10 @@ body {
 }
 
 .tagger-grid.scouting-layout .playtypes-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.tagger-grid.scouting-layout .outcomes-grid {
   grid-template-columns: repeat(2, 1fr);
 }
 
@@ -1025,4 +1020,13 @@ body {
   .spatial-grid {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 960px) {
+  .app-shell { padding: 12px 14px 28px; }
+  .tagger-grid, .report-two-col, .setup-grid, .roster-editors {
+    grid-template-columns: 1fr;
+  }
+  .playtypes-grid { grid-template-columns: repeat(2, 1fr); }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
 }

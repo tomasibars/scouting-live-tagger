@@ -36,7 +36,7 @@ let ui = {
   activeTeam: "home",
   selectedPlayer: null,
   selectedPlayType: null,
-  selectedPoint: null, // { x, y, zone, side }
+  selectedPoint: null, // { x, y, zone, side, is3P }
   reportTeam: "home",
   reportDefense: "Todas",
   mapPlay: "Todas",
@@ -71,6 +71,7 @@ function classifyCourtPoint(x, y) {
   const dx = (x - 50) * 5;
   const dy = (y - 11.06) * 4.7;
   const dist = Math.hypot(dx, dy);
+  const is3P = (y <= 21.3 && (x <= 6 || x >= 94)) || (y > 21.3 && dist >= 225);
 
   let zone = "Media Dist. Eje";
   if (x >= 33.6 && x <= 66.4 && y <= 41) {
@@ -79,7 +80,7 @@ function classifyCourtPoint(x, y) {
     zone = "Esquina Izq.";
   } else if (y <= 22 && x > 88) {
     zone = "Esquina Der.";
-  } else if (dist >= 225) {
+  } else if (is3P) {
     if (x < 36) zone = "Ala Izq. (3P)";
     else if (x > 64) zone = "Ala Der. (3P)";
     else zone = "Eje (3P)";
@@ -88,7 +89,7 @@ function classifyCourtPoint(x, y) {
     else if (x > 64) zone = "Media Dist. Der.";
     else zone = "Media Dist. Eje";
   }
-  return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), zone, side };
+  return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), zone, side, is3P };
 }
 
 /* === RENDER GENERAL === */
@@ -189,7 +190,20 @@ function renderPlayTypes() {
 function renderOutcomes() {
   const container = document.getElementById("outcomes-grid");
   container.innerHTML = "";
-  OUTCOMES.forEach(out => {
+
+  let list = OUTCOMES;
+  if (ui.mode === "scouting") {
+    const pt = ui.selectedPoint;
+    const tag = pt ? (pt.is3P ? " (3P)" : " (2P)") : "";
+    list = [
+      { id: "AUTO_MAKE", label: `Convertido${tag} ✓`, cls: "out-make" },
+      { id: "AUTO_MISS", label: `Errado${tag}`, cls: "out-miss" },
+      OUTCOMES[4], // Pérdida
+      OUTCOMES[5], // Falta / TL
+    ];
+  }
+
+  list.forEach(out => {
     const btn = document.createElement("button");
     btn.className = `out-btn ${out.cls}`;
     btn.textContent = out.label;
@@ -223,6 +237,17 @@ function handleOutcomeClick(out) {
   }
   if (out.id === "FT") {
     document.getElementById("ft-picker").classList.remove("hidden");
+    return;
+  }
+  if (out.id === "AUTO_MAKE" || out.id === "AUTO_MISS") {
+    if (!ui.selectedPoint) {
+      showToast("Tocá la cancha para detectar si es 2P o 3P");
+      return;
+    }
+    const is3 = ui.selectedPoint.is3P;
+    const resolvedId = out.id === "AUTO_MAKE" ? (is3 ? "3P" : "2P") : (is3 ? "ERR3" : "ERR2");
+    const resolved = OUTCOMES.find(o => o.id === resolvedId);
+    registerEvent(resolved.id, resolved.label, resolved.pts, resolved.fga, resolved.fgm, resolved.t3m, resolved.tov);
     return;
   }
   registerEvent(out.id, out.label, out.pts, out.fga, out.fgm, out.t3m, out.tov);
@@ -577,6 +602,7 @@ document.querySelectorAll("#mode-group .pill-btn").forEach(btn => {
     ui.mode = btn.dataset.mode;
     ui.selectedPoint = null;
     renderMode();
+    renderOutcomes();
     renderCourtMarker();
     renderSteps();
     showToast(ui.mode === "scouting" ? "🎯 Modo Scouting: cancha táctil activada" : "⚡ Modo En Vivo: flujo rápido de 3 toques");
@@ -590,12 +616,14 @@ document.getElementById("tagger-court-svg").addEventListener("click", evt => {
   const y = Math.max(0, Math.min(100, ((evt.clientY - rect.top) / rect.height) * 100));
   ui.selectedPoint = classifyCourtPoint(x, y);
   renderCourtMarker();
+  renderOutcomes();
   renderSteps();
 });
 
 document.getElementById("btn-clear-court").addEventListener("click", () => {
   ui.selectedPoint = null;
   renderCourtMarker();
+  renderOutcomes();
   renderSteps();
 });
 
@@ -645,6 +673,7 @@ document.getElementById("btn-clear-sel").addEventListener("click", () => {
   renderPlayers();
   renderPlayTypes();
   renderCourtMarker();
+  renderOutcomes();
   renderSteps();
 });
 
@@ -738,7 +767,6 @@ document.getElementById("btn-demo-data").addEventListener("click", () => {
 
   // [team, pIdx, playType, out, pts, fga, fgm, t3m, tov, def, q, x, y]
   const samples = [
-    // EL TALA (Home) — 22 posesiones (~26 pts, fuerte en PnR lado derecho y Transición, flojo en Poste Bajo)
     ["home", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "1C", 68, 28],
     ["home", 0, "PnR Manejador", "3P", 3, 1, 1, 1, 0, "Hombre", "1C", 74, 58],
     ["home", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "1C", 62, 22],
@@ -762,7 +790,6 @@ document.getElementById("btn-demo-data").addEventListener("click", () => {
     ["home", 1, "Aislado (1vs1)", "ERR2", 0, 1, 0, 0, 0, "Hombre", "2C", 72, 32],
     ["home", 2, "Corte / Puerta Atrás", "2P", 2, 1, 1, 0, 0, "Hombre", "2C", 44, 16],
 
-    // TEMPERLEY (Away) — 20 posesiones (~24 pts, muy cargado a la izquierda en PnR)
     ["away", 0, "PnR Manejador", "3P", 3, 1, 1, 1, 0, "Hombre", "1C", 24, 54],
     ["away", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "1C", 32, 26],
     ["away", 0, "PnR Manejador", "FT_2", 2, 0, 0, 0, 0, "Hombre", "1C", 40, 18],
