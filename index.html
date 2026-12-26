@@ -114,7 +114,7 @@
           <div id="players-grid" class="players-grid"></div>
         </section>
 
-        <!-- COLUMNA CENTRAL (SOLO VISIBLE EN MODO SCOUTING): MEDIA CANCHA TÁCTIL -->
+        <!-- COLUMNA CENTRAL (SOLO VISIBLE EN MODO SCOUTING): MEDIA CANCHA TÁCTIL + SISTEMA -->
         <section class="panel court-panel hidden" id="court-panel">
           <div class="panel-header">
             <h2>Ubicación en Cancha</h2>
@@ -151,6 +151,19 @@
           <div class="court-footer">
             <span class="hint">1 toque fija zona y lado (opcional)</span>
             <button id="btn-clear-court" class="btn-ghost" type="button">Limpiar punto</button>
+          </div>
+
+          <!-- SISTEMA TÁCTICO OPCIONAL (SOLO MODO SCOUTING) -->
+          <div class="sistema-block">
+            <div class="sistema-header">
+              <span class="ctx-label">Sistema Táctico (opcional)</span>
+              <button id="btn-clear-sistema" class="btn-ghost" type="button">Limpiar</button>
+            </div>
+            <div id="sistemas-grid" class="sistemas-grid"></div>
+            <div class="sistema-custom-row">
+              <input id="input-sistema" class="sb-input" type="text" placeholder="Otro sistema (ej: Puño, 21, Cuernos)..." />
+              <button id="btn-add-sistema" class="btn-secondary" type="button" title="Guardar como botón rápido">+</button>
+            </div>
           </div>
         </section>
 
@@ -247,6 +260,15 @@
           <div id="report-players" class="bars-list"></div>
         </section>
       </div>
+
+      <!-- EFICIENCIA POR SISTEMA TÁCTICO (VISIBLE SI HAY SISTEMAS CARGADOS) -->
+      <section class="panel sistemas-report-panel hidden" id="report-sistemas-panel">
+        <div class="panel-header">
+          <h2>Eficiencia por Sistema Táctico (PPP)</h2>
+          <span class="hint">Posesiones etiquetadas con sistema en Modo Scouting</span>
+        </div>
+        <div id="report-sistemas" class="bars-list"></div>
+      </section>
 
       <!-- ANALÍTICA ESPACIAL (MAPA DE TIROS + TENDENCIAS POR LADO) -->
       <section class="panel spatial-panel">

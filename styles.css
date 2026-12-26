@@ -512,6 +512,17 @@ body {
   border-left: 3px solid var(--home);
 }
 .feed-chip.away { border-left-color: var(--away); }
+.feed-sys-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(139, 92, 246, 0.22);
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  color: #ddd6fe;
+}
 .empty-msg { font-size: 0.82rem; color: var(--muted); }
 
 /* === REPORT (EXECUTIVE DASHBOARD) === */
@@ -576,6 +587,10 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
+  margin-top: 16px;
+}
+
+.sistemas-report-panel {
   margin-top: 16px;
 }
 
@@ -939,6 +954,71 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+/* === SISTEMA TÁCTICO (SOLO MODO SCOUTING) === */
+.sistema-block {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sistema-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sistemas-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sys-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.sys-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.sys-btn.selected {
+  background: rgba(139, 92, 246, 0.24);
+  border-color: #a78bfa;
+  color: #ede9fe;
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.28);
+}
+
+.sistema-custom-row {
+  display: flex;
+  gap: 6px;
+}
+
+.sistema-custom-row .sb-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  font-size: 0.79rem;
+}
+
+.sistema-custom-row .btn-secondary {
+  padding: 6px 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
 /* === ANALÍTICA ESPACIAL EN REPORTE === */

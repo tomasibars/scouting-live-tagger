@@ -37,7 +37,7 @@ async function sbAgregarJugador(equipo, numero, nombre) {
   if (!res.ok) throw new Error(`Error al guardar jugador (${res.status})`);
 }
 
-// 3. Guarda el partido completo y todas sus jugadas (con o sin coordenadas espaciales)
+// 3. Guarda el partido completo y todas sus jugadas (con o sin coordenadas espaciales y sistema)
 async function sbGuardarPartido(local, visitante, events) {
   const resMatch = await fetch(`${SUPABASE_URL}/rest/v1/partidos`, {
     method: "POST",
@@ -70,6 +70,7 @@ async function sbGuardarPartido(local, visitante, events) {
     pos_y: e.pos_y ?? null,
     zona: e.zone ?? null,
     lado: e.side ?? null,
+    sistema: e.sistema ?? null,
   }));
 
   const resEv = await fetch(`${SUPABASE_URL}/rest/v1/eventos_tacticos`, {
