@@ -523,6 +523,18 @@ body {
   border: 1px solid rgba(167, 139, 250, 0.45);
   color: #ddd6fe;
 }
+.feed-clip-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  color: #a7f3d0;
+}
 .empty-msg { font-size: 0.82rem; color: var(--muted); }
 
 /* === REPORT (EXECUTIVE DASHBOARD) === */
@@ -1111,6 +1123,183 @@ body {
   padding: 6px 12px;
   font-size: 0.9rem;
   font-weight: 700;
+}
+
+/* === TIMESTAMPS DE CLIP DE VIDEO + POP-OUT SINCRONIZADO === */
+.clip-block {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.clip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.clip-sync-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-video-link {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(59, 130, 246, 0.45);
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.btn-video-link:hover {
+  background: rgba(59, 130, 246, 0.28);
+  border-color: var(--home);
+  color: #fff;
+}
+
+.video-status-bar {
+  display: flex;
+  align-items: center;
+}
+
+.video-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.video-status-badge.inactive {
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.video-status-badge.active {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.15);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+
+.video-status-badge.active .status-dot {
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+}
+
+.v-fname {
+  color: var(--text-soft);
+  font-weight: 500;
+  opacity: 0.8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clip-preroll-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.preroll-btn {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-soft);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.preroll-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.preroll-btn.active {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: var(--green);
+  color: #6ee7b7;
+}
+
+.clip-inputs-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.clip-inputs-row .sb-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.clip-sep {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.clip-quick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.clip-quick-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.clip-dur-btn {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.12);
+  color: #6ee7b7;
+  font-size: 0.73rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.clip-dur-btn:hover {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: var(--green);
 }
 
 /* === ANALÍTICA ESPACIAL EN REPORTE === */

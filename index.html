@@ -114,7 +114,7 @@
           <div id="players-grid" class="players-grid"></div>
         </section>
 
-        <!-- COLUMNA CENTRAL (SOLO VISIBLE EN MODO SCOUTING): MEDIA CANCHA TÁCTIL + SISTEMA -->
+        <!-- COLUMNA CENTRAL (SOLO VISIBLE EN MODO SCOUTING): MEDIA CANCHA TÁCTIL + SISTEMA + CLIP -->
         <section class="panel court-panel hidden" id="court-panel">
           <div class="panel-header">
             <h2>Ubicación en Cancha</h2>
@@ -163,6 +163,52 @@
             <div class="sistema-custom-row">
               <input id="input-sistema" class="sb-input" type="text" placeholder="Otro sistema (ej: Puño, 21, Cuernos)..." />
               <button id="btn-add-sistema" class="btn-secondary" type="button" title="Guardar como botón rápido">+</button>
+            </div>
+          </div>
+
+          <!-- TIMESTAMPS DE CLIP DE VIDEO OPCIONALES / VINCULADO (SOLO MODO SCOUTING) -->
+          <div class="clip-block">
+            <div class="clip-header">
+              <span class="ctx-label">Clip de Video</span>
+             <div class="clip-sync-actions">
+              <input type="file" id="input-video-file" accept="video/mp4,video/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" />
+              <label for="input-video-file" id="btn-link-video" class="btn-video-link">📺 Vincular Video (.mp4)</label>
+              <button id="btn-clear-clip" class="btn-ghost" type="button">Limpiar</button>
+            </div> 
+
+            <!-- Badge de estado de sincronización -->
+            <div class="video-status-bar">
+              <span id="video-sync-status" class="video-status-badge inactive">
+                <span class="status-dot"></span> Sin video vinculado (Manual)
+              </span>
+            </div>
+
+            <!-- Control de Pre-roll -->
+            <div class="clip-preroll-row">
+              <span class="hint">Pre-roll automático:</span>
+              <div class="pill-group" id="preroll-group">
+                <button class="preroll-btn" data-preroll="10">-10s</button>
+                <button class="preroll-btn active" data-preroll="15">-15s</button>
+                <button class="preroll-btn" data-preroll="20">-20s</button>
+                <button class="preroll-btn" data-preroll="manual">Manual</button>
+              </div>
+            </div>
+
+            <!-- Inputs manuales / Captura actual -->
+            <div class="clip-inputs-row">
+              <input id="input-clip-inicio" class="sb-input" type="text" inputmode="numeric" placeholder="Inicio (ej: 14:25)" />
+              <span class="clip-sep">→</span>
+              <input id="input-clip-fin" class="sb-input" type="text" inputmode="numeric" placeholder="Fin (ej: 14:40)" />
+            </div>
+
+            <!-- Botones rápidos manuales -->
+            <div class="clip-quick-row" id="clip-manual-quick-row">
+              <span class="hint">Autocompletar fin manual:</span>
+              <div class="clip-quick-btns">
+                <button class="clip-dur-btn" type="button" data-dur="10">+10s</button>
+                <button class="clip-dur-btn" type="button" data-dur="15">+15s</button>
+                <button class="clip-dur-btn" type="button" data-dur="20">+20s</button>
+              </div>
             </div>
           </div>
         </section>

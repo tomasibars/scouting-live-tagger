@@ -38,7 +38,7 @@ async function sbAgregarJugador(equipo, numero, nombre, torneo = "Rosarina") {
   if (!res.ok) throw new Error(`Error al guardar jugador (${res.status})`);
 }
 
-// 3. Guarda el partido completo y todas sus jugadas (con o sin coordenadas espaciales y sistema)
+// 3. Guarda el partido completo y todas sus jugadas (con o sin coordenadas espaciales, sistema y timestamps de clip)
 async function sbGuardarPartido(local, visitante, events, torneo = "Rosarina") {
   const resMatch = await fetch(`${SUPABASE_URL}/rest/v1/partidos`, {
     method: "POST",
@@ -72,6 +72,8 @@ async function sbGuardarPartido(local, visitante, events, torneo = "Rosarina") {
     zona: e.zone ?? null,
     lado: e.side ?? null,
     sistema: e.sistema ?? null,
+    clip_inicio: e.clip_inicio ?? null,
+    clip_fin: e.clip_fin ?? null,
   }));
 
   const resEv = await fetch(`${SUPABASE_URL}/rest/v1/eventos_tacticos`, {
@@ -121,7 +123,7 @@ async function sbApagarTodosFilmRoom() {
   if (!resReset.ok) throw new Error(`Error al apagar partidos del Film Room (${resReset.status})`);
 }
 
-// 7. Trae todo el historial táctico de un equipo en la temporada (opcionalmente filtrado por torneo)
+// 7. Trae todo el historial táctico de un equipo en la temporada (opcionalmente filtrados por torneo)
 async function sbFetchEventosEquipo(equipoNombre, torneo = null) {
   const encoded = encodeURIComponent(equipoNombre);
   const filtroTorneo = torneo ? `&partidos.torneo=eq.${encodeURIComponent(torneo)}` : "";

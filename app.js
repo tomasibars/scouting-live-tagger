@@ -53,6 +53,12 @@ let ui = {
   reportDefense: "Todas",
   mapPlay: "Todas",
   mapPlayer: "Todos",
+  // Sincronización de video
+  popoutWindow: null,
+  videoTime: null,
+  videoDuration: null,
+  preRollMode: "15", // "10" | "15" | "20" | "manual"
+  videoFileName: "",
 };
 
 function loadState() {
@@ -80,6 +86,236 @@ function showToast(msg) {
   el.classList.remove("hidden");
   clearTimeout(showToast._t);
   showToast._t = setTimeout(() => el.classList.add("hidden"), 2200);
+}
+
+/* === UTILIDADES DE TIMESTAMPS DE VIDEO (MM:SS / HH:MM:SS <-> SEGUNDOS) === */
+function parseTimeToSeconds(raw) {
+  const txt = (raw || "").trim();
+  if (!txt) return null;
+
+  if (/^\d+$/.test(txt)) {
+    return parseInt(txt, 10);
+  }
+
+  const parts = txt.split(":");
+  if (parts.length !== 2 && parts.length !== 3) return NaN;
+  if (parts.some((p) => !/^\d+$/.test(p))) return NaN;
+
+  const nums = parts.map((p) => parseInt(p, 10));
+  if (nums.length === 2) {
+    const [m, s] = nums;
+    if (s >= 60) return NaN;
+    return m * 60 + s;
+  }
+
+  const [h, m, s] = nums;
+  if (m >= 60 || s >= 60) return NaN;
+  return h * 3600 + m * 60 + s;
+}
+
+function formatSecondsToTime(totalSec) {
+  if (totalSec == null || Number.isNaN(totalSec) || totalSec < 0) return "";
+  const sec = Math.floor(totalSec);
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  const ss = String(s).padStart(2, "0");
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, "0")}:${ss}`;
+  }
+  return `${String(m).padStart(2, "0")}:${ss}`;
+}
+
+function clearClipInputs() {
+  const ini = document.getElementById("input-clip-inicio");
+  const fin = document.getElementById("input-clip-fin");
+  if (ini) ini.value = "";
+  if (fin) fin.value = "";
+}
+
+function getValidatedClipTimestamps() {
+  if (ui.mode !== "scouting") {
+    return { valid: true, clip_inicio: null, clip_fin: null };
+  }
+
+  // Caso 1: Video vinculado con Pre-roll automático activo
+  const isVideoLinked = ui.popoutWindow && !ui.popoutWindow.closed && ui.videoTime != null;
+  if (isVideoLinked && ui.preRollMode !== "manual") {
+    const dur = parseInt(ui.preRollMode, 10);
+    const clip_fin = Math.floor(ui.videoTime);
+    const clip_inicio = Math.max(0, clip_fin - dur);
+    return { valid: true, clip_inicio, clip_fin };
+  }
+
+  // Caso 2: Modo Manual o Inputs explícitos
+  const rawInicio = (document.getElementById("input-clip-inicio")?.value || "").trim();
+  const rawFin = (document.getElementById("input-clip-fin")?.value || "").trim();
+
+  if (!rawInicio && !rawFin) {
+    return { valid: true, clip_inicio: null, clip_fin: null };
+  }
+
+  if (!rawInicio || !rawFin) {
+    showToast("Completá inicio y fin del clip, o dejá ambos vacíos");
+    return { valid: false };
+  }
+
+  const clip_inicio = parseTimeToSeconds(rawInicio);
+  const clip_fin = parseTimeToSeconds(rawFin);
+
+  if (Number.isNaN(clip_inicio) || Number.isNaN(clip_fin)) {
+    showToast("Formato de tiempo inválido. Usá MM:SS o HH:MM:SS (ej: 14:25)");
+    return { valid: false };
+  }
+
+  if (clip_fin <= clip_inicio) {
+    showToast("El fin del clip debe ser mayor al inicio");
+    return { valid: false };
+  }
+
+  return { valid: true, clip_inicio, clip_fin };
+}
+
+/* === COMUNICACIÓN CON VENTANA POP-OUT DE VIDEO === */
+window.onVideoTimeUpdate = function (currentTime, duration) {
+  ui.videoTime = currentTime;
+  ui.videoDuration = duration;
+  updateVideoSyncUI();
+};
+
+window.onVideoDisconnected = function () {
+  ui.popoutWindow = null;
+  ui.videoTime = null;
+  ui.videoDuration = null;
+  ui.videoFileName = "";
+  updateVideoSyncUI();
+  showToast("Video desvinculado");
+};
+
+function updateVideoSyncUI() {
+  const badge = document.getElementById("video-sync-status");
+  const manualRow = document.getElementById("clip-manual-quick-row");
+  const linked = ui.popoutWindow && !ui.popoutWindow.closed && ui.videoTime != null;
+
+  if (linked) {
+    badge.className = "video-status-badge active";
+    badge.innerHTML = `<span class="status-dot"></span> Sincronizado · 🎬 ${formatSecondsToTime(ui.videoTime)} <span class="v-fname">(${ui.videoFileName})</span>`;
+    if (ui.preRollMode !== "manual") {
+      manualRow.classList.add("hidden");
+      const dur = parseInt(ui.preRollMode, 10);
+      const fin = Math.floor(ui.videoTime);
+      const ini = Math.max(0, fin - dur);
+      document.getElementById("input-clip-inicio").value = formatSecondsToTime(ini);
+      document.getElementById("input-clip-fin").value = formatSecondsToTime(fin);
+    } else {
+      manualRow.classList.remove("hidden");
+    }
+  } else {
+    badge.className = "video-status-badge inactive";
+    badge.innerHTML = `<span class="status-dot"></span> Sin video vinculado (Manual)`;
+    manualRow.classList.remove("hidden");
+  }
+}
+
+function abrirPopoutVideo(file) {
+  if (ui.popoutWindow && !ui.popoutWindow.closed) {
+    ui.popoutWindow.close();
+  }
+
+  ui.videoFileName = file.name;
+  const videoUrl = URL.createObjectURL(file);
+
+  // Dimensiones del popout
+  const w = 960;
+  const h = 580;
+  const left = window.screen.width > 1200 ? window.screen.width - w : 100;
+  const top = 100;
+
+  const pop = window.open("", "FilmRoomPopout", `width=${w},height=${h},left=${left},top=${top},menubar=no,status=no`);
+  if (!pop) {
+    showToast("⚠️ Pop-up bloqueado. Permití ventanas emergentes para vincular el video.");
+    return;
+  }
+
+  ui.popoutWindow = pop;
+
+  const html = `
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <title>Film Room - Video Sincronizado: ${file.name}</title>
+      <style>
+        body { margin: 0; background: #060913; color: #f8fafc; font-family: 'Inter', system-ui, sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        .header { background: #0d1322; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(148, 163, 184, 0.15); }
+        .title { font-size: 13px; font-weight: 700; color: #cbd5e1; display: flex; align-items: center; gap: 8px; }
+        .status-badge { font-size: 11px; font-weight: 600; background: rgba(16, 185, 129, 0.15); color: #34d399; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(16, 185, 129, 0.35); display: flex; align-items: center; gap: 6px; }
+        .dot { width: 7px; height: 7px; background: #10b981; border-radius: 50%; animation: pulse 1.6s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+        video { flex: 1; width: 100%; height: auto; background: #000; outline: none; }
+        .bar { background: #0b1222; padding: 12px 16px; display: flex; align-items: center; gap: 14px; border-top: 1px solid rgba(148, 163, 184, 0.15); }
+        button { background: #2563eb; color: #fff; border: none; padding: 7px 14px; border-radius: 6px; font-weight: 600; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+        button:hover { background: #1d4ed8; }
+        .time { font-family: monospace; font-size: 15px; color: #94a3b8; font-weight: 700; letter-spacing: 0.05em; }
+        .time strong { color: #f8fafc; }
+      </style>
+    </head>
+    <body>
+      <div class="header">
+        <div class="title">🎬 ${file.name}</div>
+        <div class="status-badge"><span class="dot"></span> Sincronizado con Live Tagger</div>
+      </div>
+      <video id="v" controls autoplay src="${videoUrl}"></video>
+      <div class="bar">
+        <button id="btn-play">Pause</button>
+        <div class="time"><strong id="curr">00:00</strong> / <span id="tot">00:00</span></div>
+      </div>
+      <script>
+        const v = document.getElementById('v');
+        const btn = document.getElementById('btn-play');
+        const curr = document.getElementById('curr');
+        const tot = document.getElementById('tot');
+
+        function fmt(sec) {
+          if (isNaN(sec)) return "00:00";
+          const h = Math.floor(sec / 3600);
+          const m = Math.floor((sec % 3600) / 60);
+          const s = Math.floor(sec % 60);
+          const ss = String(s).padStart(2, '0');
+          return h > 0 ? h + ':' + String(m).padStart(2, '0') + ':' + ss : String(m).padStart(2, '0') + ':' + ss;
+        }
+
+        btn.onclick = () => {
+          if (v.paused) v.play(); else v.pause();
+        };
+
+        v.onplay = () => btn.textContent = "Pausa";
+        v.onpause = () => btn.textContent = "Reproducir";
+
+        v.ontimeupdate = () => {
+          curr.textContent = fmt(v.currentTime);
+          tot.textContent = fmt(v.duration);
+          if (window.opener && !window.opener.closed) {
+            window.opener.onVideoTimeUpdate(v.currentTime, v.duration);
+          }
+        };
+
+        window.onbeforeunload = () => {
+          if (window.opener && !window.opener.closed) {
+            window.opener.onVideoDisconnected();
+          }
+        };
+      </script>
+    </body>
+    </html>
+  `;
+
+  pop.document.open();
+  pop.document.write(html);
+  pop.document.close();
+
+  showToast(`📺 Video pop-out abierto: ${file.name}`);
+  updateVideoSyncUI();
 }
 
 /* === CLASIFICACIÓN ESPACIAL EN MEDIA CANCHA (0-100) === */
@@ -131,6 +367,7 @@ function renderMode() {
   document.getElementById("tagger-grid").classList.toggle("scouting-layout", isScouting);
   document.getElementById("step-court-chip").classList.toggle("hidden", !isScouting);
   document.getElementById("step-court-arrow").classList.toggle("hidden", !isScouting);
+  updateVideoSyncUI();
 }
 
 function renderCourtMarker() {
@@ -292,6 +529,9 @@ function handleOutcomeClick(out) {
 }
 
 function registerEvent(outId, outLabel, pts, fga, fgm, t3m, tov) {
+  const clipCheck = getValidatedClipTimestamps();
+  if (!clipCheck.valid) return;
+
   const pt = ui.mode === "scouting" ? ui.selectedPoint : null;
   const sistema = ui.mode === "scouting" && ui.selectedSistema ? ui.selectedSistema : null;
 
@@ -317,6 +557,8 @@ function registerEvent(outId, outLabel, pts, fga, fgm, t3m, tov) {
     zone: pt ? pt.zone : null,
     side: pt ? pt.side : null,
     sistema,
+    clip_inicio: clipCheck.clip_inicio,
+    clip_fin: clipCheck.clip_fin,
   };
   state.events.push(ev);
   saveState();
@@ -326,12 +568,17 @@ function registerEvent(outId, outLabel, pts, fga, fgm, t3m, tov) {
   ui.selectedPoint = null;
   ui.selectedSistema = null;
   document.getElementById("input-sistema").value = "";
+  clearClipInputs();
   document.getElementById("ft-picker").classList.add("hidden");
 
   renderAll();
   const zoneTag = ev.zone ? ` · ${ev.zone}` : "";
   const sysTag = ev.sistema ? ` · [${ev.sistema}]` : "";
-  showToast(`✓ ${ev.playerName} · ${ev.playType}${sysTag}${zoneTag} · ${ev.outcomeLabel}`);
+  const clipTag =
+    ev.clip_inicio != null && ev.clip_fin != null
+      ? ` · 🎬 ${formatSecondsToTime(ev.clip_inicio)}-${formatSecondsToTime(ev.clip_fin)}`
+      : "";
+  showToast(`✓ ${ev.playerName} · ${ev.playType}${sysTag}${zoneTag}${clipTag} · ${ev.outcomeLabel}`);
 }
 
 function renderFeed() {
@@ -346,8 +593,12 @@ function renderFeed() {
     .map(e => {
       const z = e.zone ? ` · <em>${e.zone}</em>` : "";
       const sys = e.sistema ? ` <span class="feed-sys-badge">${e.sistema}</span>` : "";
+      const clip =
+        e.clip_inicio != null && e.clip_fin != null
+          ? ` <span class="feed-clip-badge">🎬 ${formatSecondsToTime(e.clip_inicio)}–${formatSecondsToTime(e.clip_fin)}</span>`
+          : "";
       return `<div class="feed-chip ${e.team}">
-        <strong>${e.quarter}</strong> · ${e.defense} · #${e.playerNum} ${e.playerName} → ${e.playType}${sys}${z} (<strong>${e.outcomeLabel}</strong>)
+        <strong>${e.quarter}</strong> · ${e.defense} · #${e.playerNum} ${e.playerName} → ${e.playType}${sys}${z}${clip} (<strong>${e.outcomeLabel}</strong>)
       </div>`;
     })
     .join("");
@@ -811,12 +1062,13 @@ document.querySelectorAll("#mode-group .pill-btn").forEach(btn => {
     ui.selectedPoint = null;
     ui.selectedSistema = null;
     document.getElementById("input-sistema").value = "";
+    clearClipInputs();
     renderMode();
     renderOutcomes();
     renderCourtMarker();
     renderSistemas();
     renderSteps();
-    showToast(ui.mode === "scouting" ? "🎯 Modo Scouting: cancha y sistemas activados" : "⚡ Modo En Vivo: flujo rápido de 3 toques");
+    showToast(ui.mode === "scouting" ? "🎯 Modo Scouting: cancha, sistemas y clips activados" : "⚡ Modo En Vivo: flujo rápido de 3 toques");
   });
 });
 
@@ -859,6 +1111,50 @@ document.getElementById("btn-clear-sistema").addEventListener("click", () => {
   ui.selectedSistema = null;
   document.getElementById("input-sistema").value = "";
   renderSistemas();
+});
+
+/* --- VINCULACIÓN DE VIDEO --- */
+const fileInput = document.getElementById("input-video-file");
+
+if (fileInput) {
+  fileInput.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      abrirPopoutVideo(file);
+      fileInput.value = "";
+    }
+  });
+}
+document.getElementById("btn-clear-clip").addEventListener("click", () => {
+  clearClipInputs();
+  if (ui.popoutWindow && !ui.popoutWindow.closed) {
+    ui.popoutWindow.close();
+  }
+  onVideoDisconnected();
+});
+
+document.querySelectorAll("#preroll-group .preroll-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#preroll-group .preroll-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ui.preRollMode = btn.dataset.preroll;
+    updateVideoSyncUI();
+    showToast(`Pre-roll automático: ${ui.preRollMode === 'manual' ? 'Manual' : '-' + ui.preRollMode + 's'}`);
+  });
+});
+
+document.querySelectorAll(".clip-dur-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const dur = parseInt(btn.dataset.dur, 10);
+    const rawInicio = document.getElementById("input-clip-inicio").value;
+    const inicioSec = parseTimeToSeconds(rawInicio);
+    if (inicioSec == null || Number.isNaN(inicioSec)) {
+      showToast("Cargá primero el inicio del clip (ej: 14:25)");
+      document.getElementById("input-clip-inicio").focus();
+      return;
+    }
+    document.getElementById("input-clip-fin").value = formatSecondsToTime(inicioSec + dur);
+  });
 });
 
 document.querySelectorAll("#quarter-group .pill-btn").forEach(btn => {
@@ -905,6 +1201,7 @@ document.getElementById("btn-clear-sel").addEventListener("click", () => {
   ui.selectedPoint = null;
   ui.selectedSistema = null;
   document.getElementById("input-sistema").value = "";
+  clearClipInputs();
   document.getElementById("ft-picker").classList.add("hidden");
   renderPlayers();
   renderPlayTypes();
@@ -991,7 +1288,27 @@ document.getElementById("btn-export-json").addEventListener("click", () => {
 });
 
 document.getElementById("btn-export-csv").addEventListener("click", () => {
-  const headers = ["quarter", "defense", "teamName", "playerNum", "playerName", "playType", "sistema", "outcome", "pts", "fga", "fgm", "t3m", "tov", "pos_x", "pos_y", "zone", "side"];
+  const headers = [
+    "quarter",
+    "defense",
+    "teamName",
+    "playerNum",
+    "playerName",
+    "playType",
+    "sistema",
+    "outcome",
+    "pts",
+    "fga",
+    "fgm",
+    "t3m",
+    "tov",
+    "pos_x",
+    "pos_y",
+    "zone",
+    "side",
+    "clip_inicio",
+    "clip_fin",
+  ];
   const rows = state.events.map(e => headers.map(h => JSON.stringify(e[h] ?? "")).join(","));
   const csv = [headers.join(","), ...rows].join("\n");
   const fname = `live_${state.teams.home.name}_vs_${state.teams.away.name}.csv`.replace(/\s+/g, "_");
@@ -1074,6 +1391,8 @@ document.getElementById("btn-demo-data").addEventListener("click", () => {
       zone: geo.zone,
       side: geo.side,
       sistema: sistema ?? null,
+      clip_inicio: null,
+      clip_fin: null,
     });
   });
   saveState();
