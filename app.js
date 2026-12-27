@@ -680,6 +680,117 @@ function addCustomSistemaFromInput() {
   showToast(`✓ Sistema "${ui.selectedSistema}" listo`);
 }
 
+/* === PANEL DE PARTIDOS · FILM ROOM === */
+let cloudMatches = [];
+let selectedMatchTeam = "Todos";
+
+function renderMatchesList() {
+  const container = document.getElementById("sb-matches-list");
+  const teamSel = document.getElementById("sb-filter-team");
+  const clearBtn = document.getElementById("btn-sb-clear-film-room");
+  if (!container) return;
+
+  // Poblar selector de equipos (local y visitante)
+  const teamSet = new Set();
+  cloudMatches.forEach(m => {
+    if (m.local) teamSet.add(m.local);
+    if (m.visitante) teamSet.add(m.visitante);
+  });
+  const teams = ["Todos", ...Array.from(teamSet).sort((a, b) => a.localeCompare(b))];
+  if (!teams.includes(selectedMatchTeam)) selectedMatchTeam = "Todos";
+
+  if (teamSel) {
+    teamSel.innerHTML = teams
+      .map(t => `<option value="${t}">${t === "Todos" ? "Todos los equipos" : t}</option>`)
+      .join("");
+    teamSel.value = selectedMatchTeam;
+  }
+
+  // Actualizar contador del botón Apagar todos
+  const activeCount = cloudMatches.filter(m => Boolean(m.activo_film_room)).length;
+  if (clearBtn) {
+    clearBtn.textContent = activeCount ? `Apagar todos (${activeCount})` : "Apagar todos";
+    clearBtn.disabled = activeCount === 0;
+  }
+
+  if (!cloudMatches.length) {
+    container.innerHTML = `<span class="empty-msg">Todavía no hay partidos guardados en Supabase para esta temporada.</span>`;
+    return;
+  }
+
+  const visibleMatches = cloudMatches.filter(m =>
+    selectedMatchTeam === "Todos" ||
+    m.local === selectedMatchTeam ||
+    m.visitante === selectedMatchTeam
+  );
+
+  if (!visibleMatches.length) {
+    container.innerHTML = `<span class="empty-msg">No hay partidos guardados para ${selectedMatchTeam}.</span>`;
+    return;
+  }
+
+  container.innerHTML = "";
+  visibleMatches.forEach(m => {
+    const isActive = Boolean(m.activo_film_room);
+    const torneo = m.torneo || "Rosarina";
+    const isFederal = torneo.toLowerCase().includes("federal");
+
+    const row = document.createElement("div");
+    row.className = `match-row ${isActive ? "is-active" : ""}`;
+
+    const info = document.createElement("div");
+    info.className = "match-info";
+    info.innerHTML = `
+      <span class="match-id">#${m.id}</span>
+      <span class="match-torneo-badge ${isFederal ? "federal" : ""}">${torneo}</span>
+      <span class="match-title">${m.local} vs ${m.visitante}</span>
+    `;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `btn-film-toggle ${isActive ? "active" : ""}`;
+    btn.textContent = isActive ? "● Activo en Film Room" : "Activar en Film Room";
+    btn.addEventListener("click", async () => {
+      const nextState = !isActive;
+      btn.disabled = true;
+      btn.textContent = "Actualizando...";
+      try {
+        await sbSetFilmRoomActivo(m.id, nextState);
+        await loadCloudMatches(true);
+        showToast(
+          nextState
+            ? `✓ Sumado al Film Room: ${m.local} vs ${m.visitante}`
+            : `Quitado del Film Room: #${m.id}`
+        );
+      } catch (err) {
+        console.error(err);
+        showToast("Error al cambiar estado de Film Room en Supabase");
+        renderMatchesList();
+      }
+    });
+
+    row.appendChild(info);
+    row.appendChild(btn);
+    container.appendChild(row);
+  });
+}
+
+async function loadCloudMatches(silent = false) {
+  const container = document.getElementById("sb-matches-list");
+  if (!silent && container) {
+    container.innerHTML = `<span class="empty-msg">Cargando partidos desde Supabase...</span>`;
+  }
+  try {
+    cloudMatches = await sbFetchPartidos();
+    renderMatchesList();
+  } catch (err) {
+    console.error(err);
+    if (container) {
+      container.innerHTML = `<span class="empty-msg">No se pudieron cargar los partidos (verificá tu conexión).</span>`;
+    }
+  }
+}
+
 /* === EVENT LISTENERS === */
 document.querySelectorAll(".nav-btn").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -688,6 +799,7 @@ document.querySelectorAll(".nav-btn").forEach(btn => {
     btn.classList.add("active");
     document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
     if (btn.dataset.tab === "report") renderReport();
+    if (btn.dataset.tab === "setup") loadCloudMatches(true);
   });
 });
 
@@ -1069,6 +1181,7 @@ document.getElementById("btn-sb-sync").addEventListener("click", async () => {
     const matchId = await sbGuardarPartido(state.teams.home.name, state.teams.away.name, state.events, torneo);
     lastSyncedCount = state.events.length;
     showToast(`✓ Partido #${matchId} (${torneo}) guardado (${state.events.length} jugadas)`);
+    loadCloudMatches(true);
   } catch (err) {
     console.error(err);
     showToast("Error al guardar partido en Supabase");
@@ -1076,6 +1189,30 @@ document.getElementById("btn-sb-sync").addEventListener("click", async () => {
     btn.disabled = false;
     btn.textContent = textoOriginal;
   }
+});
+
+document.getElementById("sb-filter-team").addEventListener("change", e => {
+  selectedMatchTeam = e.target.value;
+  renderMatchesList();
+});
+
+document.getElementById("btn-sb-clear-film-room").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-sb-clear-film-room");
+  btn.disabled = true;
+  btn.textContent = "Apagando...";
+  try {
+    await sbApagarTodosFilmRoom();
+    await loadCloudMatches(true);
+    showToast("✓ Todos los partidos apagados del Film Room");
+  } catch (err) {
+    console.error(err);
+    showToast("Error al apagar partidos en Supabase");
+    renderMatchesList();
+  }
+});
+
+document.getElementById("btn-sb-refresh-matches").addEventListener("click", () => {
+  loadCloudMatches(false);
 });
 
 async function autoLoadRostersIfNeeded() {

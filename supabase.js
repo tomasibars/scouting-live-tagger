@@ -95,7 +95,33 @@ async function sbFetchPartidos(torneo = null) {
   return res.json();
 }
 
-// 5. Trae todo el historial táctico de un equipo en la temporada (opcionalmente filtrado por torneo)
+// 5. Prende o apaga un partido en el Film Room (modo acumulativo: permite varios activos a la vez)
+async function sbSetFilmRoomActivo(matchId, activar) {
+  const resUpdate = await fetch(
+    `${SUPABASE_URL}/rest/v1/partidos?id=eq.${matchId}`,
+    {
+      method: "PATCH",
+      headers: SB_HEADERS,
+      body: JSON.stringify({ activo_film_room: activar }),
+    }
+  );
+  if (!resUpdate.ok) throw new Error(`Error al actualizar partido #${matchId} (${resUpdate.status})`);
+}
+
+// 6. Apaga todos los partidos activos del Film Room de la temporada actual
+async function sbApagarTodosFilmRoom() {
+  const resReset = await fetch(
+    `${SUPABASE_URL}/rest/v1/partidos?temporada=eq.${TEMPORADA_ACTUAL}&activo_film_room=eq.true`,
+    {
+      method: "PATCH",
+      headers: SB_HEADERS,
+      body: JSON.stringify({ activo_film_room: false }),
+    }
+  );
+  if (!resReset.ok) throw new Error(`Error al apagar partidos del Film Room (${resReset.status})`);
+}
+
+// 7. Trae todo el historial táctico de un equipo en la temporada (opcionalmente filtrado por torneo)
 async function sbFetchEventosEquipo(equipoNombre, torneo = null) {
   const encoded = encodeURIComponent(equipoNombre);
   const filtroTorneo = torneo ? `&partidos.torneo=eq.${encodeURIComponent(torneo)}` : "";

@@ -365,6 +365,7 @@
               <option value="Rosarina">Rosarina</option>
               <option value="Federal">Torneo Federal</option>
             </select>
+
             <button id="btn-sb-load" class="btn-primary">Traer Clubes de Supabase</button>
 
             <div id="sb-club-selectors" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
@@ -411,6 +412,26 @@
             <div id="chk-title-away" class="checklist-col-title">VISITANTE</div>
             <div id="chk-list-away" class="checklist-list"></div>
           </div>
+        </div>
+      </section>
+
+      <!-- PANEL DE PARTIDOS GUARDADOS · FILM ROOM -->
+      <section class="panel film-room-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Partidos Guardados · Control de Film Room</h2>
+            <span class="hint">Filtrá por rival y tildá los partidos que querés sumar en el Film Room (podés activar varios a la vez)</span>
+          </div>
+          <div class="spatial-filters">
+            <select id="sb-filter-team" class="sb-input">
+              <option value="Todos">Todos los equipos</option>
+            </select>
+            <button id="btn-sb-clear-film-room" class="btn-danger" type="button">Apagar todos</button>
+            <button id="btn-sb-refresh-matches" class="btn-secondary" type="button">↻ Actualizar lista</button>
+          </div>
+        </div>
+        <div id="sb-matches-list" class="matches-list">
+          <span class="empty-msg">Tocá "Actualizar lista" para cargar los partidos guardados en Supabase.</span>
         </div>
       </section>
     </main>
