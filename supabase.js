@@ -7,10 +7,11 @@ const SB_HEADERS = {
   "Content-Type": "application/json",
 };
 
-// 1. Trae todos los planteles de la temporada actual agrupados por club
-async function sbFetchPlanteles() {
+// 1. Trae todos los planteles de la temporada y torneo seleccionados agrupados por club
+async function sbFetchPlanteles(torneo = "Rosarina") {
+  const encodedTorneo = encodeURIComponent(torneo);
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/planteles?temporada=eq.${TEMPORADA_ACTUAL}&select=equipo,numero,nombre&order=equipo.asc,nombre.asc`,
+    `${SUPABASE_URL}/rest/v1/planteles?temporada=eq.${TEMPORADA_ACTUAL}&torneo=eq.${encodedTorneo}&select=equipo,numero,nombre&order=equipo.asc,nombre.asc`,
     { headers: SB_HEADERS }
   );
   if (!res.ok) throw new Error(`Error al leer planteles (${res.status})`);
@@ -24,26 +25,26 @@ async function sbFetchPlanteles() {
   return byClub;
 }
 
-// 2. Agrega un jugador nuevo (refuerzo o juvenil) en la temporada actual
-async function sbAgregarJugador(equipo, numero, nombre) {
+// 2. Agrega un jugador nuevo (refuerzo o juvenil) en la temporada y torneo actuales
+async function sbAgregarJugador(equipo, numero, nombre, torneo = "Rosarina") {
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/planteles?on_conflict=temporada,equipo,nombre`,
+    `${SUPABASE_URL}/rest/v1/planteles?on_conflict=temporada,torneo,equipo,nombre`,
     {
       method: "POST",
       headers: { ...SB_HEADERS, Prefer: "resolution=merge-duplicates" },
-      body: JSON.stringify([{ temporada: TEMPORADA_ACTUAL, equipo, numero, nombre }]),
+      body: JSON.stringify([{ temporada: TEMPORADA_ACTUAL, torneo, equipo, numero, nombre }]),
     }
   );
   if (!res.ok) throw new Error(`Error al guardar jugador (${res.status})`);
 }
 
 // 3. Guarda el partido completo y todas sus jugadas (con o sin coordenadas espaciales y sistema)
-async function sbGuardarPartido(local, visitante, events) {
+async function sbGuardarPartido(local, visitante, events, torneo = "Rosarina") {
   const resMatch = await fetch(`${SUPABASE_URL}/rest/v1/partidos`, {
     method: "POST",
     headers: { ...SB_HEADERS, Prefer: "return=representation" },
     body: JSON.stringify([
-      { temporada: TEMPORADA_ACTUAL, local, visitante, estado: "finalizado" },
+      { temporada: TEMPORADA_ACTUAL, torneo, local, visitante, estado: "finalizado" },
     ]),
   });
   if (!resMatch.ok) throw new Error(`Error al crear partido (${resMatch.status})`);
@@ -83,21 +84,23 @@ async function sbGuardarPartido(local, visitante, events) {
   return match.id;
 }
 
-// 4. Lista todos los partidos guardados de la temporada actual
-async function sbFetchPartidos() {
+// 4. Lista todos los partidos guardados de la temporada actual (opcionalmente filtrados por torneo)
+async function sbFetchPartidos(torneo = null) {
+  const filtroTorneo = torneo ? `&torneo=eq.${encodeURIComponent(torneo)}` : "";
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/partidos?temporada=eq.${TEMPORADA_ACTUAL}&order=id.desc`,
+    `${SUPABASE_URL}/rest/v1/partidos?temporada=eq.${TEMPORADA_ACTUAL}${filtroTorneo}&order=id.desc`,
     { headers: SB_HEADERS }
   );
   if (!res.ok) throw new Error(`Error al leer partidos (${res.status})`);
   return res.json();
 }
 
-// 5. Trae todo el historial táctico de un equipo en la temporada (para scouting acumulado)
-async function sbFetchEventosEquipo(equipoNombre) {
+// 5. Trae todo el historial táctico de un equipo en la temporada (opcionalmente filtrado por torneo)
+async function sbFetchEventosEquipo(equipoNombre, torneo = null) {
   const encoded = encodeURIComponent(equipoNombre);
+  const filtroTorneo = torneo ? `&partidos.torneo=eq.${encodeURIComponent(torneo)}` : "";
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/eventos_tacticos?equipo_nombre=eq.${encoded}&select=*,partidos!inner(temporada,local,visitante)&partidos.temporada=eq.${TEMPORADA_ACTUAL}`,
+    `${SUPABASE_URL}/rest/v1/eventos_tacticos?equipo_nombre=eq.${encoded}&select=*,partidos!inner(temporada,torneo,local,visitante)&partidos.temporada=eq.${TEMPORADA_ACTUAL}${filtroTorneo}`,
     { headers: SB_HEADERS }
   );
   if (!res.ok) throw new Error(`Error al leer historial de ${equipoNombre} (${res.status})`);

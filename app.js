@@ -30,6 +30,7 @@ const OUTCOMES = [
 ];
 
 const DEFAULT_STATE = {
+  torneo: "Rosarina",
   teams: {
     home: { name: "EL TALA", players: [] },
     away: { name: "TEMPERLEY", players: [] },
@@ -60,6 +61,7 @@ function loadState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed.customSystems)) parsed.customSystems = [];
+      if (!parsed.torneo) parsed.torneo = "Rosarina";
       return parsed;
     }
   } catch (e) {
@@ -571,6 +573,7 @@ function renderSpatialReport(filtered) {
 
 /* === PLANTELES Y EXPORTACIÓN === */
 function renderSetupInputs() {
+  document.getElementById("sb-select-torneo").value = state.torneo || "Rosarina";
   document.getElementById("input-home-name").value = state.teams.home.name;
   document.getElementById("input-away-name").value = state.teams.away.name;
   document.getElementById("input-home-roster").value = state.teams.home.players.map(p => `${p.num}, ${p.name}`).join("\n");
@@ -978,14 +981,23 @@ document.getElementById("btn-reset-match").addEventListener("click", () => {
 let cloudRosters = {};
 let lastSyncedCount = null;
 
+document.getElementById("sb-select-torneo").addEventListener("change", e => {
+  state.torneo = e.target.value;
+  saveState();
+  document.getElementById("sb-club-selectors").classList.add("hidden");
+  showToast(`Torneo activo: ${state.torneo}. Tocá "Traer Clubes de Supabase" para cargar.`);
+});
+
 document.getElementById("btn-sb-load").addEventListener("click", async () => {
   try {
-    showToast("Conectando con Supabase...");
-    cloudRosters = await sbFetchPlanteles();
+    const torneo = state.torneo || "Rosarina";
+    showToast(`Conectando con Supabase (${torneo})...`);
+    cloudRosters = await sbFetchPlanteles(torneo);
     const clubes = Object.keys(cloudRosters);
 
     if (!clubes.length) {
-      showToast("La tabla planteles está vacía todavía");
+      document.getElementById("sb-club-selectors").classList.add("hidden");
+      showToast(`No hay clubes cargados todavía en ${torneo}`);
       return;
     }
 
@@ -997,7 +1009,7 @@ document.getElementById("btn-sb-load").addEventListener("click", async () => {
     if (clubes.length > 1) selAway.selectedIndex = 1;
 
     document.getElementById("sb-club-selectors").classList.remove("hidden");
-    showToast(`✓ ${clubes.length} clubes cargados desde la nube`);
+    showToast(`✓ ${clubes.length} clubes de ${torneo} cargados desde la nube`);
   } catch (err) {
     console.error(err);
     showToast("Error al conectar con Supabase");
@@ -1013,7 +1025,7 @@ document.getElementById("btn-sb-apply").addEventListener("click", () => {
   state.teams.away = { name: awayClub, players: [...cloudRosters[awayClub]] };
   saveState();
   renderAll();
-  showToast(`✓ Cargados ${homeClub} vs ${awayClub}`);
+  showToast(`✓ Cargados ${homeClub} vs ${awayClub} (${state.torneo})`);
 });
 
 document.getElementById("btn-add-player").addEventListener("click", async () => {
@@ -1023,6 +1035,7 @@ document.getElementById("btn-add-player").addEventListener("click", async () => 
   if (!name) return showToast("Escribí el apellido del jugador");
 
   const clubName = state.teams[side].name;
+  const torneo = state.torneo || "Rosarina";
   state.teams[side].players.push({ num, name });
   saveState();
   renderAll();
@@ -1031,8 +1044,8 @@ document.getElementById("btn-add-player").addEventListener("click", async () => 
   document.getElementById("add-p-name").value = "";
 
   try {
-    await sbAgregarJugador(clubName, num, name);
-    showToast(`✓ #${num} ${name} guardado en ${clubName} (Nube)`);
+    await sbAgregarJugador(clubName, num, name, torneo);
+    showToast(`✓ #${num} ${name} guardado en ${clubName} (${torneo})`);
   } catch (err) {
     console.error(err);
     showToast("✓ Sumado local (sin conexión a la nube)");
@@ -1051,10 +1064,11 @@ document.getElementById("btn-sb-sync").addEventListener("click", async () => {
   btn.textContent = "Guardando...";
 
   try {
-    showToast("Guardando partido en Supabase...");
-    const matchId = await sbGuardarPartido(state.teams.home.name, state.teams.away.name, state.events);
+    const torneo = state.torneo || "Rosarina";
+    showToast(`Guardando partido (${torneo}) en Supabase...`);
+    const matchId = await sbGuardarPartido(state.teams.home.name, state.teams.away.name, state.events, torneo);
     lastSyncedCount = state.events.length;
-    showToast(`✓ Partido #${matchId} guardado (${state.events.length} jugadas)`);
+    showToast(`✓ Partido #${matchId} (${torneo}) guardado (${state.events.length} jugadas)`);
   } catch (err) {
     console.error(err);
     showToast("Error al guardar partido en Supabase");
@@ -1072,7 +1086,8 @@ async function autoLoadRostersIfNeeded() {
   if (!isGeneric) return;
 
   try {
-    cloudRosters = await sbFetchPlanteles();
+    const torneo = state.torneo || "Rosarina";
+    cloudRosters = await sbFetchPlanteles(torneo);
     const clubes = Object.keys(cloudRosters);
     if (!clubes.length) return;
 
