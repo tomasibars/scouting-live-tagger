@@ -72,6 +72,7 @@
         </div>
 
         <div class="ctx-actions">
+          <button id="btn-quick-summary" class="btn-secondary" type="button" title="Resumen rápido para minuto muerto o cierre de cuarto">📊 Resumen</button>
           <button id="btn-undo" class="btn-secondary" title="Deshacer última jugada">↩ Deshacer</button>
         </div>
       </section>
@@ -122,26 +123,17 @@
           </div>
           <div class="court-wrapper">
             <svg id="tagger-court-svg" class="court-svg" viewBox="0 0 500 470" xmlns="http://www.w3.org/2000/svg">
-              <!-- Fondo cancha -->
               <rect x="0" y="0" width="500" height="470" rx="8" class="court-bg" />
-              <!-- Pintura / Zona restringida -->
               <rect x="168" y="0" width="164" height="193" class="court-paint" />
-              <!-- Semicírculo tiros libres -->
               <circle cx="250" cy="193" r="60" class="court-line" />
-              <!-- Línea de 3 puntos FIBA -->
               <path d="M 30 0 L 30 100 A 225 225 0 0 0 470 100 L 470 0" class="court-line-3p" />
-              <!-- Semicírculo no-carga -->
               <path d="M 208 52 A 42 42 0 0 0 292 52" class="court-line-thin" />
-              <!-- Tablero y Aro -->
               <line x1="220" y1="36" x2="280" y2="36" class="court-backboard" />
               <circle cx="250" cy="52" r="9" class="court-rim" />
-              <!-- Mitad de cancha -->
               <line x1="0" y1="470" x2="500" y2="470" class="court-line" />
               <path d="M 190 470 A 60 60 0 0 1 310 470" class="court-line-thin" />
-              <!-- Guías sutiles de lados (Izq / Centro / Der) -->
               <line x1="180" y1="193" x2="180" y2="470" class="court-guide" />
               <line x1="320" y1="193" x2="320" y2="470" class="court-guide" />
-              <!-- Marcador seleccionado -->
               <g id="tagger-court-marker" class="hidden">
                 <circle cx="250" cy="250" r="14" class="marker-pulse" />
                 <circle cx="250" cy="250" r="6" class="marker-dot" />
@@ -169,22 +161,20 @@
           <!-- TIMESTAMPS DE CLIP DE VIDEO OPCIONALES / VINCULADO (SOLO MODO SCOUTING) -->
           <div class="clip-block">
             <div class="clip-header">
-         <span class="ctx-label">Clip de Video</span>
-         <div class="clip-sync-actions">
-           <input type="file" id="input-video-file" accept="video/mp4,video/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" />
-           <label for="input-video-file" id="btn-link-video" class="btn-video-link">📺 Vincular Video (.mp4)</label>
-           <button id="btn-clear-clip" class="btn-ghost" type="button">Limpiar</button>
-         </div>
-       </div>
+              <span class="ctx-label">Clip de Video</span>
+              <div class="clip-sync-actions">
+                <input type="file" id="input-video-file" accept="video/mp4,video/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" />
+                <label for="input-video-file" id="btn-link-video" class="btn-video-link">📺 Vincular Video (.mp4)</label>
+                <button id="btn-clear-clip" class="btn-ghost" type="button">Limpiar</button>
+              </div>
+            </div>
 
-            <!-- Badge de estado de sincronización -->
             <div class="video-status-bar">
               <span id="video-sync-status" class="video-status-badge inactive">
                 <span class="status-dot"></span> Sin video vinculado (Manual)
               </span>
             </div>
 
-            <!-- Control de Pre-roll -->
             <div class="clip-preroll-row">
               <span class="hint">Pre-roll automático:</span>
               <div class="pill-group" id="preroll-group">
@@ -195,14 +185,12 @@
               </div>
             </div>
 
-            <!-- Inputs manuales / Captura actual -->
             <div class="clip-inputs-row">
               <input id="input-clip-inicio" class="sb-input" type="text" inputmode="numeric" placeholder="Inicio (ej: 14:25)" />
               <span class="clip-sep">→</span>
               <input id="input-clip-fin" class="sb-input" type="text" inputmode="numeric" placeholder="Fin (ej: 14:40)" />
             </div>
 
-            <!-- Botones rápidos manuales -->
             <div class="clip-quick-row" id="clip-manual-quick-row">
               <span class="hint">Autocompletar fin manual:</span>
               <div class="clip-quick-btns">
@@ -467,9 +455,14 @@
         <div class="panel-header">
           <div>
             <h2>Partidos Guardados · Control de Film Room</h2>
-            <span class="hint">Filtrá por rival y tildá los partidos que querés sumar en el Film Room (podés activar varios a la vez)</span>
+            <span class="hint">Filtrá por torneo y rival para activar solo los partidos de la semana sin mezclar competencias</span>
           </div>
           <div class="spatial-filters">
+            <select id="sb-filter-torneo" class="sb-input">
+              <option value="Todos">Todos los torneos</option>
+              <option value="Rosarina">Rosarina</option>
+              <option value="Federal">Federal</option>
+            </select>
             <select id="sb-filter-team" class="sb-input">
               <option value="Todos">Todos los equipos</option>
             </select>
@@ -482,6 +475,38 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- MODAL RESUMEN RÁPIDO (MINUTO MUERTO / CIERRE DE CUARTO) -->
+  <div id="quick-summary-modal" class="qs-modal hidden">
+    <div class="qs-box">
+      <div class="qs-head">
+        <div>
+          <h2>📊 Resumen Rápido (Minuto Muerto)</h2>
+          <span class="hint">Feedback instantáneo sin salir del etiquetador</span>
+        </div>
+        <button id="btn-qs-close" class="btn-ghost" type="button" title="Cerrar">✕</button>
+      </div>
+
+      <div class="qs-filter-bar">
+        <span class="ctx-label">Tramo</span>
+        <div class="pill-group" id="qs-quarter-group">
+          <button class="pill-btn" data-qsq="Partido">Partido</button>
+          <button class="pill-btn active" data-qsq="1C">1C</button>
+          <button class="pill-btn" data-qsq="2C">2C</button>
+          <button class="pill-btn" data-qsq="3C">3C</button>
+          <button class="pill-btn" data-qsq="4C">4C</button>
+          <button class="pill-btn" data-qsq="TE">TE</button>
+        </div>
+      </div>
+
+      <div id="qs-body" class="qs-body"></div>
+
+      <div class="qs-foot">
+        <button id="btn-qs-copy-wa" class="btn-primary" type="button">Copiar para WhatsApp</button>
+        <button id="btn-qs-close-2" class="btn-secondary" type="button">Cerrar</button>
+      </div>
+    </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>

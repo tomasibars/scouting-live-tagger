@@ -53,6 +53,7 @@ let ui = {
   reportDefense: "Todas",
   mapPlay: "Todas",
   mapPlayer: "Todos",
+  quickSummaryQuarter: "1C",
   // Sincronización de video
   popoutWindow: null,
   videoTime: null,
@@ -138,7 +139,6 @@ function getValidatedClipTimestamps() {
     return { valid: true, clip_inicio: null, clip_fin: null };
   }
 
-  // Caso 1: Video vinculado con Pre-roll automático activo
   const isVideoLinked = ui.popoutWindow && !ui.popoutWindow.closed && ui.videoTime != null;
   if (isVideoLinked && ui.preRollMode !== "manual") {
     const dur = parseInt(ui.preRollMode, 10);
@@ -147,7 +147,6 @@ function getValidatedClipTimestamps() {
     return { valid: true, clip_inicio, clip_fin };
   }
 
-  // Caso 2: Modo Manual o Inputs explícitos
   const rawInicio = (document.getElementById("input-clip-inicio")?.value || "").trim();
   const rawFin = (document.getElementById("input-clip-fin")?.value || "").trim();
 
@@ -225,7 +224,6 @@ function abrirPopoutVideo(file) {
   ui.videoFileName = file.name;
   const videoUrl = URL.createObjectURL(file);
 
-  // Dimensiones del popout
   const w = 960;
   const h = 580;
   const left = window.screen.width > 1200 ? window.screen.width - w : 100;
@@ -604,6 +602,208 @@ function renderFeed() {
     .join("");
 }
 
+/* === RESUMEN RÁPIDO POR CUARTO (MINUTO MUERTO / CIERRE DE CUARTO) === */
+function calcQuickStats(events) {
+  const poss = events.length;
+  const pts = events.reduce((s, e) => s + e.pts, 0);
+  const fga = events.reduce((s, e) => s + e.fga, 0);
+  const fgm = events.reduce((s, e) => s + e.fgm, 0);
+  const t3m = events.reduce((s, e) => s + e.t3m, 0);
+  const tov = events.reduce((s, e) => s + e.tov, 0);
+  const ppp = poss ? (pts / poss).toFixed(2) : "0.00";
+  const efg = fga ? (((fgm + 0.5 * t3m) / fga) * 100).toFixed(0) : "0";
+  return { poss, pts, tov, ppp, efg };
+}
+
+function groupByPlay(events) {
+  const map = {};
+  events.forEach(e => {
+    if (!map[e.playType]) map[e.playType] = { poss: 0, pts: 0 };
+    map[e.playType].poss += 1;
+    map[e.playType].pts += e.pts;
+  });
+  return Object.entries(map).map(([name, d]) => ({
+    name,
+    poss: d.poss,
+    pts: d.pts,
+    ppp: d.pts / d.poss,
+  }));
+}
+
+function groupByPlayer(events) {
+  const map = {};
+  events.forEach(e => {
+    const key = `#${e.playerNum} ${e.playerName}`;
+    if (!map[key]) map[key] = { poss: 0, pts: 0 };
+    map[key].poss += 1;
+    map[key].pts += e.pts;
+  });
+  return Object.entries(map)
+    .map(([name, d]) => ({ name, ...d }))
+    .sort((a, b) => b.pts - a.pts || b.poss - a.poss);
+}
+
+function getQuickSummaryData() {
+  const tramo = ui.quickSummaryQuarter;
+  const base = tramo === "Partido"
+    ? state.events
+    : state.events.filter(e => e.quarter === tramo);
+
+  const homeEv = base.filter(e => e.team === "home");
+  const awayEv = base.filter(e => e.team === "away");
+
+  const homeStats = calcQuickStats(homeEv);
+  const awayStats = calcQuickStats(awayEv);
+
+  const awayPlays = groupByPlay(awayEv)
+    .filter(p => p.pts > 0)
+    .sort((a, b) => b.pts - a.pts || b.ppp - a.ppp)
+    .slice(0, 2);
+
+  const awayScorers = groupByPlayer(awayEv)
+    .filter(p => p.pts > 0)
+    .slice(0, 2);
+
+  const homePlays = groupByPlay(homeEv);
+  const bestHomePlay = homePlays
+    .filter(p => p.pts > 0)
+    .sort((a, b) => b.pts - a.pts || b.ppp - a.ppp)[0] || null;
+
+  const stuckHomePlay = homePlays
+    .filter(p => p.poss >= 2 && p.ppp <= 0.5)
+    .sort((a, b) => b.poss - a.poss || a.ppp - b.ppp)[0] || null;
+
+  const homeVsHombre = homeEv.filter(e => e.defense === "Hombre");
+  const homeVsZona = homeEv.filter(e => e.defense === "Zona");
+  const hasBothDef = homeVsHombre.length > 0 && homeVsZona.length > 0;
+
+  return {
+    tramo,
+    totalPoss: base.length,
+    homeName: state.teams.home.name,
+    awayName: state.teams.away.name,
+    homeStats,
+    awayStats,
+    awayPlays,
+    awayScorers,
+    bestHomePlay,
+    stuckHomePlay,
+    hasBothDef,
+    hombreStats: hasBothDef ? calcQuickStats(homeVsHombre) : null,
+    zonaStats: hasBothDef ? calcQuickStats(homeVsZona) : null,
+  };
+}
+
+function renderQuickSummary() {
+  const body = document.getElementById("qs-body");
+  if (!body) return;
+
+  const d = getQuickSummaryData();
+  if (d.totalPoss === 0) {
+    body.innerHTML = `<div class="qs-empty">Todavía no hay posesiones registradas en <strong>${d.tramo}</strong>.</div>`;
+    return;
+  }
+
+  const awayPlaysHtml = d.awayPlays.length
+    ? d.awayPlays
+        .map(p => `<div class="qs-line bad">• <strong>${p.name}:</strong> ${p.pts} pts en ${p.poss} pos (${p.ppp.toFixed(2)} PPP)</div>`)
+        .join("")
+    : `<div class="qs-line muted">Sin puntos recibidos en este tramo.</div>`;
+
+  const awayScorersHtml = d.awayScorers.length
+    ? `<div class="qs-line">🔥 <strong>Anotadores rivales:</strong> ${d.awayScorers.map(p => `${p.name} (${p.pts} pts)`).join(" · ")}</div>`
+    : "";
+
+  const bestHomeHtml = d.bestHomePlay
+    ? `<div class="qs-line good">✓ <strong>Funciona:</strong> ${d.bestHomePlay.name} — ${d.bestHomePlay.pts} pts en ${d.bestHomePlay.poss} pos (${d.bestHomePlay.ppp.toFixed(2)} PPP)</div>`
+    : `<div class="qs-line muted">Todavía sin ataques convertidos en este tramo.</div>`;
+
+  const stuckHomeHtml = d.stuckHomePlay
+    ? `<div class="qs-line warn">⚠ <strong>Atascado:</strong> ${d.stuckHomePlay.name} — ${d.stuckHomePlay.pts} pts en ${d.stuckHomePlay.poss} pos (${d.stuckHomePlay.ppp.toFixed(2)} PPP)</div>`
+    : "";
+
+  const defSplitHtml = d.hasBothDef
+    ? `<div class="qs-line">🛡 <strong>vs Hombre:</strong> ${d.hombreStats.ppp} PPP (${d.hombreStats.poss} pos) &nbsp;|&nbsp; <strong>vs Zona:</strong> ${d.zonaStats.ppp} PPP (${d.zonaStats.poss} pos)</div>`
+    : "";
+
+  body.innerHTML = `
+    <div class="qs-compare">
+      <div class="qs-team-card home">
+        <div class="qs-team-title">${d.homeName}</div>
+        <div class="qs-team-pts">${d.homeStats.pts} pts <span class="qs-ppp">(${d.homeStats.ppp} PPP)</span></div>
+        <div class="qs-team-meta">eFG ${d.homeStats.efg}% · ${d.homeStats.tov} pérd. · ${d.homeStats.poss} pos</div>
+      </div>
+      <div class="qs-team-card away">
+        <div class="qs-team-title">${d.awayName}</div>
+        <div class="qs-team-pts">${d.awayStats.pts} pts <span class="qs-ppp">(${d.awayStats.ppp} PPP)</span></div>
+        <div class="qs-team-meta">eFG ${d.awayStats.efg}% · ${d.awayStats.tov} pérd. · ${d.awayStats.poss} pos</div>
+      </div>
+    </div>
+
+    <div class="qs-section">
+      <h3>Qué nos está lastimando (Defensa)</h3>
+      ${awayPlaysHtml}
+      ${awayScorersHtml}
+    </div>
+
+    <div class="qs-section">
+      <h3>Cómo estamos atacando (Ataque)</h3>
+      ${bestHomeHtml}
+      ${stuckHomeHtml}
+      ${defSplitHtml}
+    </div>
+  `;
+}
+
+function openQuickSummary() {
+  ui.quickSummaryQuarter = ui.quarter;
+  document.querySelectorAll("#qs-quarter-group .pill-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.qsq === ui.quickSummaryQuarter);
+  });
+  renderQuickSummary();
+  document.getElementById("quick-summary-modal").classList.remove("hidden");
+}
+
+function closeQuickSummary() {
+  document.getElementById("quick-summary-modal").classList.add("hidden");
+}
+
+function copyQuickSummaryWhatsApp() {
+  const d = getQuickSummaryData();
+  if (d.totalPoss === 0) {
+    showToast(`Sin jugadas cargadas en ${d.tramo}`);
+    return;
+  }
+
+  const lines = [
+    `*RESUMEN ${d.tramo.toUpperCase()} — ${d.homeName} vs ${d.awayName}*`,
+    `• ${d.homeName}: ${d.homeStats.pts} pts (${d.homeStats.ppp} PPP | eFG ${d.homeStats.efg}% | ${d.homeStats.tov} pérd.)`,
+    `• ${d.awayName}: ${d.awayStats.pts} pts (${d.awayStats.ppp} PPP | eFG ${d.awayStats.efg}% | ${d.awayStats.tov} pérd.)`,
+  ];
+
+  if (d.awayPlays.length) {
+    const dmg = d.awayPlays.map(p => `${p.name} (${p.pts} pts/${p.poss} pos)`).join(", ");
+    lines.push(`🔴 Nos lastiman: ${dmg}`);
+  }
+  if (d.awayScorers.length) {
+    const sc = d.awayScorers.map(p => `${p.name} ${p.pts} pts`).join(" · ");
+    lines.push(`🔥 Rivales: ${sc}`);
+  }
+  if (d.bestHomePlay) {
+    lines.push(`🟢 Nos funciona: ${d.bestHomePlay.name} (${d.bestHomePlay.pts} pts/${d.bestHomePlay.poss} pos)`);
+  }
+  if (d.stuckHomePlay) {
+    lines.push(`🟡 Atascado: ${d.stuckHomePlay.name} (${d.stuckHomePlay.pts} pts/${d.stuckHomePlay.poss} pos)`);
+  }
+  if (d.hasBothDef) {
+    lines.push(`🛡 vs Hombre: ${d.hombreStats.ppp} PPP (${d.hombreStats.poss}) | vs Zona: ${d.zonaStats.ppp} PPP (${d.zonaStats.poss})`);
+  }
+
+  navigator.clipboard.writeText(lines.join("\n")).then(() => {
+    showToast(`✓ Resumen de ${d.tramo} copiado para WhatsApp`);
+  });
+}
+
 /* === REPORTE ENTRETIEMPO + MAPA ESPACIAL === */
 function renderReport() {
   const filtered = state.events.filter(
@@ -628,7 +828,6 @@ function renderReport() {
     <div class="kpi-card"><div class="kpi-label">% Pérdidas</div><div class="kpi-val">${tovPct}%</div></div>
   `;
 
-  // Agrupación por Play-Type
   const byPlay = {};
   filtered.forEach(e => {
     if (!byPlay[e.playType]) byPlay[e.playType] = { poss: 0, pts: 0, tov: 0 };
@@ -641,7 +840,6 @@ function renderReport() {
     .map(([name, d]) => ({ name, ...d, ppp: d.pts / d.poss }))
     .sort((a, b) => b.poss - a.poss);
 
-  // Alertas automáticas
   const alerts = [];
   playRows.forEach(r => {
     if (r.poss >= 3 && r.ppp >= 1.1) {
@@ -658,7 +856,6 @@ function renderReport() {
     ? alerts.map(a => `<div class="alert-card ${a.cls}">${a.txt}</div>`).join("")
     : `<span class="empty-msg">Cargá al menos 3 posesiones de un mismo tipo de jugada para activar alertas automáticas.</span>`;
 
-  // Barras Play-Types
   const ptEl = document.getElementById("report-playtypes");
   ptEl.innerHTML = playRows.length
     ? playRows
@@ -674,7 +871,6 @@ function renderReport() {
         .join("")
     : `<span class="empty-msg">Sin datos en este filtro.</span>`;
 
-  // Barras Jugadores
   const byPlayer = {};
   filtered.forEach(e => {
     const key = `#${e.playerNum} ${e.playerName}`;
@@ -703,7 +899,6 @@ function renderReport() {
         .join("")
     : `<span class="empty-msg">Sin datos en este filtro.</span>`;
 
-  // Barras Sistemas Tácticos (solo si hay posesiones con sistema)
   const bySistema = {};
   filtered.forEach(e => {
     if (!e.sistema) return;
@@ -758,7 +953,6 @@ function renderSpatialReport(filtered) {
     return true;
   });
 
-  // Dibujar puntos en la media cancha SVG
   const svgGroup = document.getElementById("report-court-points");
   svgGroup.innerHTML = spatialEvents
     .map(e => {
@@ -776,7 +970,6 @@ function renderSpatialReport(filtered) {
     })
     .join("");
 
-  // Tendencia por Lado (Izquierda / Centro / Derecha)
   const sides = ["Izquierda", "Centro", "Derecha"];
   const totalSpatial = spatialEvents.length;
   document.getElementById("report-sides").innerHTML = sides
@@ -794,7 +987,6 @@ function renderSpatialReport(filtered) {
     })
     .join("");
 
-  // Eficiencia por Zona
   const byZone = {};
   spatialEvents.forEach(e => {
     const z = e.zone || "Sin zona";
@@ -933,17 +1125,27 @@ function addCustomSistemaFromInput() {
 
 /* === PANEL DE PARTIDOS · FILM ROOM === */
 let cloudMatches = [];
+let selectedMatchTorneo = "Todos";
 let selectedMatchTeam = "Todos";
 
 function renderMatchesList() {
   const container = document.getElementById("sb-matches-list");
+  const torneoSel = document.getElementById("sb-filter-torneo");
   const teamSel = document.getElementById("sb-filter-team");
   const clearBtn = document.getElementById("btn-sb-clear-film-room");
   if (!container) return;
 
-  // Poblar selector de equipos (local y visitante)
+  if (torneoSel) torneoSel.value = selectedMatchTorneo;
+
+  const matchesByTorneo = cloudMatches.filter(m => {
+    if (selectedMatchTorneo === "Todos") return true;
+    const t = m.torneo || "Rosarina";
+    return t.toLowerCase() === selectedMatchTorneo.toLowerCase();
+  });
+
+  // Poblar selector de equipos según el torneo filtrado
   const teamSet = new Set();
-  cloudMatches.forEach(m => {
+  matchesByTorneo.forEach(m => {
     if (m.local) teamSet.add(m.local);
     if (m.visitante) teamSet.add(m.visitante);
   });
@@ -969,14 +1171,14 @@ function renderMatchesList() {
     return;
   }
 
-  const visibleMatches = cloudMatches.filter(m =>
+  const visibleMatches = matchesByTorneo.filter(m =>
     selectedMatchTeam === "Todos" ||
     m.local === selectedMatchTeam ||
     m.visitante === selectedMatchTeam
   );
 
   if (!visibleMatches.length) {
-    container.innerHTML = `<span class="empty-msg">No hay partidos guardados para ${selectedMatchTeam}.</span>`;
+    container.innerHTML = `<span class="empty-msg">No hay partidos guardados para este filtro (${selectedMatchTorneo} · ${selectedMatchTeam}).</span>`;
     return;
   }
 
@@ -1219,6 +1421,23 @@ document.getElementById("btn-undo").addEventListener("click", () => {
   showToast("↩ Última jugada eliminada");
 });
 
+/* --- LISTENERS RESUMEN RÁPIDO --- */
+document.getElementById("btn-quick-summary").addEventListener("click", openQuickSummary);
+document.getElementById("btn-qs-close").addEventListener("click", closeQuickSummary);
+document.getElementById("btn-qs-close-2").addEventListener("click", closeQuickSummary);
+document.getElementById("btn-qs-copy-wa").addEventListener("click", copyQuickSummaryWhatsApp);
+document.getElementById("quick-summary-modal").addEventListener("click", e => {
+  if (e.target.id === "quick-summary-modal") closeQuickSummary();
+});
+document.querySelectorAll("#qs-quarter-group .pill-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#qs-quarter-group .pill-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ui.quickSummaryQuarter = btn.dataset.qsq;
+    renderQuickSummary();
+  });
+});
+
 document.querySelectorAll("#report-team-filter .pill-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     document.querySelectorAll("#report-team-filter .pill-btn").forEach(b => b.classList.remove("active"));
@@ -1319,7 +1538,6 @@ document.getElementById("btn-demo-data").addEventListener("click", () => {
   if (state.events.length && !confirm("Esto reemplaza las jugadas actuales por el partido de prueba completo. ¿Continuar?")) return;
   state.events = [];
 
-  // [team, pIdx, playType, out, pts, fga, fgm, t3m, tov, def, q, x, y, sistema]
   const samples = [
     ["home", 0, "PnR Manejador", "2P", 2, 1, 1, 0, 0, "Hombre", "1C", 68, 28, "Horns"],
     ["home", 0, "PnR Manejador", "3P", 3, 1, 1, 1, 0, "Hombre", "1C", 74, 58, "Horns"],
@@ -1508,6 +1726,12 @@ document.getElementById("btn-sb-sync").addEventListener("click", async () => {
     btn.disabled = false;
     btn.textContent = textoOriginal;
   }
+});
+
+document.getElementById("sb-filter-torneo").addEventListener("change", e => {
+  selectedMatchTorneo = e.target.value;
+  selectedMatchTeam = "Todos";
+  renderMatchesList();
 });
 
 document.getElementById("sb-filter-team").addEventListener("change", e => {
